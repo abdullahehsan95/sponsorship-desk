@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Sponsorship Desk</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="index.html">Sponsorship <span>Desk</span></a>
+      <nav class="nav"><a class="btn small" href="signup.html">Sign up free</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="auth card">
+      <h1>Sign in</h1>
+      <div id="msg" class="notice" hidden></div>
+      <form id="form" novalidate>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" required autocomplete="email">
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" required autocomplete="current-password">
+        </div>
+        <button class="btn" id="submit" type="submit">Sign in</button>
+      </form>
+      <p class="fineprint" style="margin-top:16px">New here? <a href="signup.html">Create your society's account</a></p>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="lib.js"></script>
+  <script>
+    const msg = document.getElementById("msg");
+    const form = document.getElementById("form");
+    const button = document.getElementById("submit");
+    if (guardConfig(msg)) currentSession().then(s => { if (s) location.href = "app.html"; });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      show(msg, "");
+      if (!guardConfig(msg)) return;
+      const email = form.email.value.trim();
+      const password = form.password.value;
+      if (!email || !password) return show(msg, "Enter your email and password.");
+
+      setBusy(button, true, "Signing in…");
+      try {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        location.href = "app.html";
+      } catch (err) {
+        show(msg, friendlyError(err));
+      } finally {
+        setBusy(button, false);
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sponsorship Desk: sponsor outreach for university societies</title>
+  <meta name="description" content="Keep your society's sponsor pipeline in one place. AI drafts outreach in your society's voice, and nothing is sent until you approve it.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="index.html">Sponsorship <span>Desk</span></a>
+      <nav class="nav" id="nav">
+        <a class="btn ghost small" href="signin.html">Sign in</a>
+        <a class="btn small" href="signup.html">Sign up free</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>Sponsor outreach for university societies, without the messy spreadsheet.</h1>
+      <p class="lead">
+        For LUMS societies and event teams (sports fests, conferences, orientation) who chase sponsors over
+        email and WhatsApp. Keep every sponsor lead in one place, get outreach emails drafted in your
+        society's own voice, and approve each one before it goes out.
+      </p>
+      <div class="cta">
+        <a class="btn" href="signup.html">Create your society's account</a>
+        <a class="btn ghost" href="#pricing">See pricing</a>
+      </div>
+    </section>
+
+    <section class="block">
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li><strong>Set up your society.</strong> Add your events, audience size, past sponsorship packages and your fundraising goal.</li>
+        <li><strong>Upload your sponsorship deck.</strong> The AI answers questions and writes drafts only from your own documents.</li>
+        <li><strong>Add target companies.</strong> The AI drafts a tailored outreach email for each, in your society's tone.</li>
+        <li><strong>Approve before anything leaves.</strong> Your president approves, edits or rejects every draft.</li>
+        <li><strong>Paste a sponsor's reply.</strong> The AI marks it interested, declined or wants a call, notes any amount, and updates your pipeline. Unclear replies go to a "needs a human" list.</li>
+      </ol>
+    </section>
+
+    <section class="block">
+      <h2>What the AI does, and what it doesn't</h2>
+      <div class="grid">
+        <div class="card"><h3>Writes from your documents</h3><p>Drafts and answers come from your own deck and past packages, not another society's.</p></div>
+        <div class="card"><h3>Waits for approval</h3><p>No email is sent until a person approves it. Edit a draft after approval and it goes back for approval.</p></div>
+        <div class="card"><h3>Reads replies for you</h3><p>Messy sponsor replies become a clear status and amount on your pipeline page.</p></div>
+        <div class="card"><h3>Says when it's unsure</h3><p>Replies it can't read confidently are flagged for a person instead of guessed.</p></div>
+      </div>
+    </section>
+
+    <section class="block" id="pricing">
+      <h2>Pricing</h2>
+      <div class="grid">
+        <div class="card plan">
+          <h3>Free</h3>
+          <div class="price">Rs 0</div>
+          <ul>
+            <li>1 event</li>
+            <li>10 AI drafts a month</li>
+            <li>Answers from your uploaded deck</li>
+            <li>Pipeline and approval queue</li>
+          </ul>
+          <a class="btn ghost" href="signup.html">Start free</a>
+        </div>
+        <div class="card plan pro">
+          <h3>Pro</h3>
+          <div class="price" id="pro-price">Rs ___ / month</div>
+          <ul>
+            <li>Unlimited events and drafts</li>
+            <li>Invite team members: members draft, the president approves</li>
+            <li>Weekly digest of sponsors who haven't replied</li>
+          </ul>
+          <a class="btn" href="signup.html">Start free, upgrade any time</a>
+        </div>
+      </div>
+      <p class="fineprint">During the pilot no payment is taken: upgrading switches your plan in test mode.</p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Sponsorship Desk is a student project for DISC 472 at LUMS. Any example content in the product is labelled as a sample.
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="lib.js"></script>
+  <script>
+    document.getElementById("pro-price").textContent = cfg.PRO_PRICE_LABEL || "Rs ___ / month";
+    currentSession().then(s => {
+      if (s) document.getElementById("nav").innerHTML =
+        '<a class="btn small" href="app.html">Open your desk</a>';
+    }).catch(() => {});
+  </script>
+</body>
+</html>
