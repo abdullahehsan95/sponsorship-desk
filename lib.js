@@ -13,6 +13,7 @@ function friendlyError(err) {
   if (/Invalid login credentials/i.test(msg)) return "That email and password don't match. Check them and try again.";
   if (/already registered|already been registered/i.test(msg)) return "An account with this email already exists. Sign in instead.";
   if (/Email not confirmed/i.test(msg)) return "Please confirm your email first: open the link we sent you, then sign in.";
+  if (/invalid.*email|email.*invalid|validate email/i.test(msg)) return "That email address doesn't look right. Check for typos, like a full stop at the end.";
   if (/Password should be at least/i.test(msg)) return "Use a password of at least 8 characters.";
   if (/rate limit|too many/i.test(msg)) return "Too many attempts in a short time. Wait a minute and try again.";
   if (/Failed to fetch|NetworkError|network/i.test(msg)) return "We couldn't reach the server. Check your connection and try again.";

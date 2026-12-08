@@ -56,7 +56,7 @@
       const email = form.email.value.trim();
       const password = form.password.value;
       if (society.length < 2) return show(msg, "Enter your society's name.");
-      if (!/^\S+@\S+\.\S+$/.test(email)) return show(msg, "Enter a valid email address.");
+      if (!/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(email)) return show(msg, "That email address doesn't look right. Check for typos, like a full stop at the end.");
       if (password.length < 8) return show(msg, "Use a password of at least 8 characters.");
 
       setBusy(button, true, "Creating account…");
