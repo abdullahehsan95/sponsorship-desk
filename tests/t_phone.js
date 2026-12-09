@@ -1,0 +1,17 @@
+const m=require(process.argv[2]);let p=0,f=0;const ok=(c,x)=>{c?p++:(f++,console.log('FAIL',x))};
+const {splitPhones,normalisePhone,localPhone,buildLeadRows,guessMapping}=m;
+ok(normalisePhone('0300-1234567')==='+92 300 1234567','dash');
+ok(normalisePhone('3001234567')==='+92 300 1234567','excel dropped 0');
+ok(normalisePhone('+92 (0)300 1234567')==='+92 300 1234567','(0)');
+ok(normalisePhone('0092 300 1234567')==='+92 300 1234567','0092');
+ok(normalisePhone('923001234567')==='+92 300 1234567','92');
+let r=splitPhones(['0300-1234567 / 0321-7654321']);ok(r.phones.length===2&&r.phones[1]==='+92 321 7654321','two in cell');
+r=splitPhones(['3.00123E+09']);ok(r.phones.length===0&&r.warnings.length===1,'sci warn');
+r=splitPhones(['0300 1234567 ext 12']);ok(r.phones[0]==='+92 300 1234567','ext ignored');
+ok(localPhone('+92 300 1234567')==='0300 1234567','local');
+const mp=guessMapping(['Company','Phone','WhatsApp','Email'],[['A','042 111 222 333','0300 1234567','a@b.co']]);
+ok(mp.filter(x=>x==='phone').length===2,'two phone cols '+mp);
+const out=buildLeadRows([['Acme','042 111 222 333','0300 1234567','a@b.co'],['Beta','','3.00123E+09','']],mp,[]);
+ok(out.rows[0].contact_phone==='+92 300 1234567'&&/Other numbers: 042 111 222 333/.test(out.rows[0].notes),'first+notes '+JSON.stringify(out.rows[0]));
+ok(out.rows[1].contact_phone===null&&/scientific|Excel turned/.test(out.rows[1].notes)&&out.skipped.badPhone===1,'sci row');
+console.log(p,'passed',f,'failed');
