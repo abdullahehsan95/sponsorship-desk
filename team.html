@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Team · Sponsorship Desk</title>
+  <meta name="theme-color" content="#07080d">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="shell" class="top"></header>
+
+  <main class="wrap">
+    <div id="loading" class="loading">Loading…</div>
+    <div id="msg" class="notice" hidden></div>
+    <div id="page" hidden>
+      <div class="page-head">
+        <h1>Team</h1>
+        <p>Members add leads, write drafts and paste replies. Approvers can also approve or reject drafts. The president does all that, manages the team and changes the plan.</p>
+      </div>
+
+      <div class="two-col">
+        <section>
+          <div class="section-title" style="margin-top:0"><h2>People</h2><span class="meta" id="count"></span></div>
+          <div class="stack" id="people"></div>
+          <div class="mt" id="leave-wrap" hidden><button class="btn danger small" id="leave" type="button">Leave this society</button></div>
+        </section>
+
+        <section class="card" id="invite-card">
+          <h2>Invite your team</h2>
+          <div id="invite-body"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="lib.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const msg = $("msg");
+    let ctx, society, people = [];
+
+    async function load() {
+      const { data, error } = await sb.from("members").select("user_id, role, email, created_at")
+        .eq("society_id", society.id).order("created_at");
+      if (error) return showRetry(msg, friendlyError(error), load);
+      people = data;
+      const order = { president: 0, approver: 1, member: 2 };
+      people.sort((a, b) => order[a.role] - order[b.role]);
+      render();
+    }
+
+    function render() {
+      const lim = USAGE && USAGE.member_limit;
+      $("count").textContent = lim ? `${people.length} of ${lim} on Free` : `${people.length} ${people.length === 1 ? "person" : "people"}`;
+      const pres = isPresident(society);
+      $("people").innerHTML = people.map(p => {
+        const me = p.user_id === ctx.user.id;
+        const controls = pres && !me ? `
+          <div class="btn-row">
+            <label class="meta" style="font-weight:400;margin:0">Role
+              <select data-role="${p.user_id}" aria-label="Role for ${escapeHtml(p.email || "member")}">
+                <option value="member"${p.role === "member" ? " selected" : ""}>Member</option>
+                <option value="approver"${p.role === "approver" ? " selected" : ""}>Approver</option>
+              </select></label>
+            <button class="btn small ghost" data-act="president" data-id="${p.user_id}">Make president</button>
+            <button class="linklike" data-act="remove" data-id="${p.user_id}">Remove</button>
+          </div>` : "";
+        return `<div class="item">
+          <div class="item-head"><strong style="word-break:break-all">${escapeHtml(p.email || "Member")}${me ? " (you)" : ""}</strong><span class="pill ${p.role === "president" ? "ok" : p.role === "approver" ? "pending" : ""}">${ROLE_LABEL[p.role]}</span></div>
+          <div class="meta">Joined ${fmtDate(p.created_at)}</div>${controls}</div>`;
+      }).join("");
+      $("leave-wrap").hidden = pres;
+
+      if (!pres) {
+        $("invite-body").innerHTML = `<p>Only the president can invite people. Ask them for your society's join code or invite link.</p>`;
+        return;
+      }
+      const link = new URL("signup.html?join=" + society.join_code, location.href).href;
+      const full = lim && people.length >= lim;
+      $("invite-body").innerHTML = `
+        ${full ? `<div class="notice warn">Your team is full on the Free plan (${lim} people). <a href="plan.html">Upgrade to Pro</a> to add more.</div>` : ""}
+        <p>Share this link. Anyone who signs up with it joins as a member, and you can make them an approver here.</p>
+        <div class="field"><input id="link" readonly value="${escapeHtml(link)}" aria-label="Invite link"></div>
+        <div class="btn-row">
+          <button class="btn" id="copy-link" type="button">Copy invite link</button>
+          <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Join ${society.name} on Sponsorship Desk: ${link}`)}">Share on WhatsApp</a>
+        </div>
+        <p class="mt">Already have an account? They can enter this code on their desk instead:</p>
+        <div class="btn-row"><span class="code-box" id="code">${escapeHtml(society.join_code)}</span><button class="btn small ghost" id="copy-code" type="button">Copy code</button></div>
+        <p class="meta mt">Code shared too widely? <button class="linklike" id="new-code" type="button">Make a new code</button>. The old one stops working.</p>`;
+      $("copy-link").onclick = e => copyText(link, e.target);
+      $("copy-code").onclick = e => copyText(society.join_code, e.target);
+      $("new-code").onclick = async () => {
+        if (!confirm("Make a new join code? The current link and code will stop working.")) return;
+        const { data, error } = await sb.rpc("new_join_code", { sid: society.id });
+        if (error) return show(msg, friendlyError(error));
+        society.join_code = data; render();
+        show(msg, "New code made. Share the new link with anyone still to join.", "ok");
+      };
+    }
+
+    document.addEventListener("change", async (e) => {
+      const uid = e.target.dataset && e.target.dataset.role;
+      if (!uid) return;
+      const { error } = await sb.rpc("set_member_role", { sid: society.id, uid, new_role: e.target.value });
+      if (error) { show(msg, friendlyError(error)); return load(); }
+      show(msg, e.target.value === "approver" ? "Done. They can now approve and reject drafts." : "Done. They can no longer approve drafts.", "ok");
+      load();
+    });
+
+    $("people").addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-act]");
+      if (!b) return;
+      const p = people.find(x => x.user_id === b.dataset.id);
+      if (b.dataset.act === "president") {
+        if (!confirm(`Make ${p.email} the president? You'll become an approver, and only they will be able to manage the team and plan.`)) return;
+        const { error } = await sb.rpc("transfer_presidency", { sid: society.id, uid: p.user_id });
+        if (error) return show(msg, friendlyError(error));
+        location.reload();
+      }
+      if (b.dataset.act === "remove") {
+        if (!confirm(`Remove ${p.email} from ${society.name}? They lose access straight away.`)) return;
+        const { error } = await sb.from("members").delete().eq("society_id", society.id).eq("user_id", p.user_id);
+        if (error) return show(msg, friendlyError(error));
+        show(msg, "Removed.", "ok"); load(); refreshUsage(society);
+      }
+    });
+
+    $("leave").addEventListener("click", async () => {
+      if (!confirm(`Leave ${society.name}? You'll need a new join code to come back.`)) return;
+      const { error } = await sb.from("members").delete().eq("society_id", society.id).eq("user_id", ctx.user.id);
+      if (error) return show(msg, friendlyError(error));
+      location.href = "app.html";
+    });
+
+    (async () => {
+      ctx = await boot();
+      if (!ctx) return;
+      society = ctx.society;
+      load();
+    })();
+  </script>
+</body>
+</html>

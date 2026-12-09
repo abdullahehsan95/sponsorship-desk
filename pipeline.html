@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pipeline · Sponsorship Desk</title>
+  <meta name="theme-color" content="#07080d">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="shell" class="top"></header>
+
+  <main class="wrap">
+    <div id="loading" class="loading">Loading…</div>
+    <div id="msg" class="notice" hidden></div>
+    <div id="page" hidden>
+      <div class="page-head">
+        <h1>Pipeline</h1>
+        <p>Every lead, grouped by where it stands. Pasted replies move leads automatically; you can also move one yourself.</p>
+      </div>
+      <div class="stats" id="totals"></div>
+      <div id="attention" class="mt"></div>
+      <div class="board mt" id="board" style="margin-bottom:40px"></div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="lib.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    let society, leads = [];
+    const ORDER = ["new", "contacted", "interested", "wants_call", "declined"];
+
+    async function load() {
+      const { data, error } = await sb.from("leads")
+        .select("id, company, contact_name, status, amount_mentioned, last_contacted_at, events(name)")
+        .eq("society_id", society.id).order("created_at", { ascending: false });
+      if (error) return showRetry($("msg"), friendlyError(error), load);
+      leads = data;
+      render();
+    }
+
+    const leadCard = l => `<div class="item" data-id="${l.id}">
+      <div class="item-head"><strong>${escapeHtml(l.company)}</strong>${l.amount_mentioned ? `<span class="meta">${rs(l.amount_mentioned)}</span>` : ""}</div>
+      <div class="meta">${escapeHtml([l.contact_name, l.events && l.events.name, l.last_contacted_at ? "contacted " + fmtDate(l.last_contacted_at) : ""].filter(Boolean).join(" · "))}</div>
+      <div class="btn-row" style="margin-top:6px">
+        <label class="meta" style="font-weight:400;margin:0">Move to
+          <select data-move="${l.id}" aria-label="Move ${escapeHtml(l.company)}">${Object.entries(LEAD_STATUS).map(([k, v]) => `<option value="${k}"${k === l.status ? " selected" : ""}>${v}</option>`).join("")}</select>
+        </label>
+        <a class="meta" href="reply.html?lead=${l.id}">Paste reply</a>
+      </div>
+    </div>`;
+
+    function render() {
+      if (!leads.length) {
+        $("totals").innerHTML = "";
+        $("board").innerHTML = '<p class="empty">No leads yet. Add companies on the <a href="leads.html">Leads</a> page.</p>';
+        return;
+      }
+      const by = s => leads.filter(l => l.status === s);
+      const pledged = leads.filter(l => ["interested", "wants_call"].includes(l.status)).reduce((a, l) => a + Number(l.amount_mentioned || 0), 0);
+      $("totals").innerHTML = [
+        [leads.length, "leads"], [by("contacted").length, "contacted"],
+        [by("interested").length + by("wants_call").length, "interested or want a call"],
+        [pledged ? rs(pledged) : "Rs 0", "mentioned by interested sponsors"],
+      ].map(([n, t]) => `<div class="stat"><b>${n}</b><span>${t}</span></div>`).join("");
+
+      const needs = by("needs_human");
+      $("attention").innerHTML = needs.length ? `<section class="column attention">
+        <h3><span>Needs a human</span><span>${needs.length}</span></h3>
+        <p class="meta" style="margin:0 4px 10px">The AI wasn't sure about these replies. Read them and move each lead yourself.</p>
+        ${needs.map(leadCard).join("")}</section>` : "";
+
+      $("board").innerHTML = ORDER.map(s => {
+        const rows = by(s);
+        return `<section class="column"><h3><span>${LEAD_STATUS[s]}</span><span class="meta">${rows.length}</span></h3>
+          ${rows.length ? rows.map(leadCard).join("") : '<p class="empty" style="margin:4px">None</p>'}</section>`;
+      }).join("");
+    }
+
+    document.addEventListener("change", async (e) => {
+      const id = e.target.dataset && e.target.dataset.move;
+      if (!id) return;
+      e.target.disabled = true;
+      const { error } = await sb.from("leads").update({ status: e.target.value }).eq("id", id);
+      if (error) { e.target.disabled = false; return show($("msg"), friendlyError(error)); }
+      leads.find(l => l.id === id).status = e.target.value;
+      render();
+    });
+
+    (async () => {
+      const ctx = await boot();
+      if (!ctx) return;
+      society = ctx.society;
+      load();
+    })();
+  </script>
+</body>
+</html>

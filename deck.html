@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ask your deck · Sponsorship Desk</title>
+  <meta name="theme-color" content="#07080d">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="shell" class="top"></header>
+
+  <main class="wrap">
+    <div id="loading" class="loading">Loading…</div>
+    <div id="msg" class="notice" hidden></div>
+    <div id="page" hidden>
+      <div class="page-head">
+        <h1>Your deck and packages</h1>
+        <p>Upload your sponsorship deck and past packages. The AI answers only from your own documents and shows which one each answer came from. Drafts use them too.</p>
+      </div>
+
+      <div class="two-col">
+        <section class="card">
+          <h2>Ask a question</h2>
+          <form id="ask-form" novalidate>
+            <div class="field">
+              <label for="q">Your question</label>
+              <textarea id="q" rows="3" maxlength="1000" placeholder="e.g. What does the Gold package include, and how much is it?"></textarea>
+            </div>
+            <div id="ask-msg" class="notice" hidden></div>
+            <button class="btn" id="ask" type="submit">Ask</button>
+          </form>
+          <div id="answers" class="stack mt"></div>
+        </section>
+
+        <section>
+          <div class="card">
+            <h2>Your documents</h2>
+            <div class="dropzone">
+              <div class="field">
+                <label for="kind">What is it?</label>
+                <select id="kind"></select>
+              </div>
+              <input id="file" type="file" multiple accept=".pdf,.docx,.pptx,.txt" aria-label="Choose files">
+              <p class="meta" style="margin:8px 0 0">PDF, Word, PowerPoint or text · up to 10 MB each · private to your society</p>
+            </div>
+            <div id="up-msg" class="notice" hidden></div>
+            <div class="stack mt" id="files"></div>
+          </div>
+        </section>
+      </div>
+
+      <section class="card" id="packages" style="margin-bottom:40px">
+        <div class="section-title" style="margin-top:0"><h2>Your packages</h2><span class="meta" id="pk-count"></span></div>
+        <p class="meta">The packages you offer sponsors (Title, Gold, a food stall, in-kind...). When you draft a message you can pick one to ask for, and the AI uses its exact name and amount. Optional: without packages the AI picks from your deck.</p>
+        <div id="pk-msg" class="notice" hidden></div>
+        <div class="stack" id="pk-list"></div>
+        <form id="pk-form" class="mt" novalidate hidden>
+          <div class="row2">
+            <div class="field"><label for="pk-name">Package name</label><input id="pk-name" maxlength="80" placeholder="e.g. Gold"></div>
+            <div class="field"><label for="pk-amount">Amount (Rs) <span class="hint">(optional)</span></label><input id="pk-amount" type="number" min="0" step="1000" inputmode="numeric" placeholder="e.g. 300000"></div>
+          </div>
+          <div class="field"><label for="pk-includes">What it includes <span class="hint">(optional)</span></label><input id="pk-includes" maxlength="600" placeholder="e.g. Stall, logo on stage backdrop, 2 reels"></div>
+          <div class="field"><label>Events it covers</label><div class="checks" id="pk-events"></div><div class="hint">Leave all unticked if it covers every event.</div></div>
+          <label style="display:flex;gap:8px;align-items:center;font-weight:500;margin-bottom:12px"><input type="checkbox" id="pk-inkind" style="width:auto"> In kind (products or services instead of cash)</label>
+          <button class="btn" id="pk-save" type="submit">Add package</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="lib.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    let society, files = [], chunkCount = {};
+
+    $("kind").innerHTML = Object.entries(FILE_KIND).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+
+    async function loadFiles() {
+      const [f, c] = await Promise.all([
+        sb.from("uploaded_files").select("id, file_name, kind, storage_path, created_at").eq("society_id", society.id).order("created_at", { ascending: false }),
+        sb.from("doc_chunks").select("file_id:metadata->>file_id").eq("society_id", society.id).limit(10000),
+      ]);
+      if (f.error) return showRetry($("msg"), friendlyError(f.error), loadFiles);
+      files = f.data;
+      chunkCount = {};
+      (c.data || []).forEach(r => { chunkCount[r.file_id] = (chunkCount[r.file_id] || 0) + 1; });
+      renderFiles();
+    }
+
+    function renderFiles() {
+      const ready = files.filter(x => chunkCount[x.id]).length;
+      $("ask").disabled = !ready;
+      if (!files.length) {
+        $("files").innerHTML = '<p class="empty">No documents yet. Upload your sponsorship deck to start.</p>';
+        show($("ask-msg"), "Upload a document first. Questions are answered only from your own files.", "warn");
+        return;
+      }
+      if (!ready) show($("ask-msg"), "Your documents haven't been read yet. Tap \"Read it now\" next to a file.", "warn");
+      else if ($("ask-msg").classList.contains("warn")) show($("ask-msg"), "");
+      $("files").innerHTML = files.map(x => `<div class="item" data-id="${x.id}">
+        <div class="item-head"><strong style="word-break:break-word">${escapeHtml(x.file_name)}</strong>
+          <span class="pill ${chunkCount[x.id] ? "ok" : "warn"}">${chunkCount[x.id] ? "Ready" : "Not read yet"}</span></div>
+        <div class="meta">${FILE_KIND[x.kind] || "Document"} · ${fmtDate(x.created_at)}</div>
+        <div class="notice" hidden></div>
+        <div class="btn-row">
+          ${chunkCount[x.id] ? "" : `<button class="btn small" data-act="index">Read it now</button>`}
+          <button class="btn small ghost" data-act="open">Open</button>
+          ${isPresident(society) ? `<button class="linklike" data-act="delete">Delete</button>` : ""}
+        </div></div>`).join("");
+    }
+
+    async function index(row, box, button) {
+      setBusy(button, true, "Reading… (can take a minute)");
+      try {
+        await indexFile(society, row);
+        await loadFiles();
+      } catch (err) {
+        setBusy(button, false);
+        showRetry(box, friendlyError(err), () => index(row, box, button));
+      }
+    }
+
+    $("files").addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-act]");
+      if (!b) return;
+      const el = b.closest("[data-id]");
+      const row = files.find(x => x.id === el.dataset.id);
+      const box = el.querySelector(".notice");
+      if (b.dataset.act === "index") index(row, box, b);
+      if (b.dataset.act === "open") {
+        const { data, error } = await sb.storage.from("society-files").createSignedUrl(row.storage_path, 300);
+        if (error) return show(box, friendlyError(error));
+        window.open(data.signedUrl, "_blank", "noopener");
+      }
+      if (b.dataset.act === "delete") {
+        if (!confirm(`Delete "${row.file_name}"? The AI will stop using it.`)) return;
+        await sb.from("doc_chunks").delete().eq("society_id", society.id).eq("metadata->>file_id", row.id);
+        await sb.storage.from("society-files").remove([row.storage_path]);
+        const { error } = await sb.from("uploaded_files").delete().eq("id", row.id);
+        if (error) return show(box, friendlyError(error));
+        loadFiles();
+      }
+    });
+
+    $("file").addEventListener("change", async () => {
+      const chosen = [...$("file").files];
+      if (!chosen.length) return;
+      const upMsg = $("up-msg");
+      const problems = [];
+      for (const f of chosen) {
+        show(upMsg, `Uploading ${f.name}…`, "ok");
+        try {
+          const row = await uploadFile(society, f, $("kind").value);
+          files.unshift(row); renderFiles();
+          show(upMsg, `Reading ${f.name}… (can take a minute)`, "ok");
+          try { await indexFile(society, row); }
+          catch (err) { problems.push(`${f.name} was uploaded, but ${friendlyError(err).replace(/^./, c => c.toLowerCase())}`); }
+        } catch (err) {
+          problems.push(friendlyError(err));
+        }
+      }
+      $("file").value = "";
+      await loadFiles();
+      if (problems.length) show(upMsg, problems.join(" "), "warn");
+      else show(upMsg, chosen.length > 1 ? "Uploaded and read. Ask away." : "Uploaded and read. Ask away.", "ok");
+    });
+
+    async function ask() {
+      const q = $("q").value.trim();
+      const askMsg = $("ask-msg");
+      if (q.length < 3) return show(askMsg, "Type a question first.");
+      show(askMsg, "");
+      const b = $("ask"); setBusy(b, true, "Looking through your documents…");
+      try {
+        const out = await callWorkflow("ask_deck", { question: q }, society);
+        const sources = Array.isArray(out.sources) ? out.sources : [];
+        $("answers").insertAdjacentHTML("afterbegin", `<div class="item">
+          <div class="meta"><strong>You asked:</strong> ${escapeHtml(q)}</div>
+          <p class="answer mt">${escapeHtml(out.answer || "Your documents don't say.")}</p>
+          ${sources.length ? `<div class="sources"><strong>From:</strong><ul>${sources.map(s =>
+            `<li><strong>${escapeHtml(s.file_name || "Your document")}</strong>${s.snippet ? `: <span class="meta">“${escapeHtml(String(s.snippet).slice(0, 220))}”</span>` : ""}</li>`).join("")}</ul></div>`
+            : '<div class="meta">No source found in your documents, so treat this answer with care.</div>'}
+        </div>`);
+        $("q").value = "";
+      } catch (err) {
+        showRetry(askMsg, friendlyError(err), ask);
+      } finally {
+        setBusy(b, false);
+        $("ask").disabled = !files.some(x => chunkCount[x.id]);
+      }
+    }
+    $("ask-form").addEventListener("submit", e => { e.preventDefault(); ask(); });
+
+    // Packages (12 Dec migration). Approvers and the president add them; everyone sees them.
+    let events = [], pkgs = [];
+    async function loadPackages() {
+      const [p, e] = await Promise.all([
+        sb.from("packages").select("id, name, amount, includes, event_ids, in_kind").eq("society_id", society.id).order("amount", { ascending: false }),
+        sb.from("events").select("id, name").eq("society_id", society.id).order("created_at"),
+      ]);
+      if (p.error) { $("packages").hidden = true; return; }      // table not there yet
+      pkgs = p.data; events = e.data || [];
+      const can = canApprove(society);
+      $("pk-form").hidden = !can;
+      $("pk-count").textContent = pkgs.length ? `${pkgs.length} package${pkgs.length > 1 ? "s" : ""}` : "";
+      $("pk-events").innerHTML = events.map(x => `<label><input type="checkbox" value="${x.id}"> ${escapeHtml(x.name)}</label>`).join("") || '<span class="meta">No events yet.</span>';
+      const evName = id => (events.find(x => x.id === id) || {}).name || "a deleted event";
+      $("pk-list").innerHTML = pkgs.length ? pkgs.map(x => `<div class="item"><div class="item-head">
+          <div><strong>${escapeHtml(x.name)}</strong>${x.amount ? ` · ${rs(x.amount)}` : ""}${x.in_kind ? ' <span class="pill">In kind</span>' : ""}
+            ${x.includes ? `<div class="meta">${escapeHtml(x.includes)}</div>` : ""}
+            <div class="meta">${x.event_ids && x.event_ids.length ? "For " + x.event_ids.map(evName).map(escapeHtml).join(", ") : "For every event"}</div></div>
+          ${can ? `<button class="linklike" data-del="${x.id}">Remove</button>` : ""}</div></div>`).join("")
+        : `<p class="empty">No packages yet.${can ? " Add your first one below." : " Your president or an approver can add them."}</p>`;
+    }
+    $("pk-list").addEventListener("click", async e => {
+      const id = e.target.dataset.del; if (!id) return;
+      const pk = pkgs.find(x => x.id === id);
+      if (!confirm(`Remove the ${pk.name} package?`)) return;
+      const { error } = await sb.from("packages").delete().eq("id", id);
+      if (error) return show($("pk-msg"), friendlyError(error));
+      loadPackages();
+    });
+    $("pk-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const name = $("pk-name").value.trim();
+      if (!name) return show($("pk-msg"), "Give the package a name, like Gold or Title sponsor.");
+      setBusy($("pk-save"), true, "Adding…");
+      const { error } = await sb.from("packages").insert({ society_id: society.id, name,
+        amount: $("pk-amount").value ? Number($("pk-amount").value) : null, includes: $("pk-includes").value.trim() || null,
+        event_ids: [...$("pk-events").querySelectorAll("input:checked")].map(x => x.value), in_kind: $("pk-inkind").checked });
+      setBusy($("pk-save"), false);
+      if (error) return show($("pk-msg"), friendlyError(error));
+      $("pk-form").reset(); show($("pk-msg"), `Added ${name}. Pick it under "Ask for" when you draft.`, "ok");
+      loadPackages();
+    });
+
+    (async () => {
+      const ctx = await boot();
+      if (!ctx) return;
+      society = ctx.society;
+      loadFiles();
+      loadPackages();
+      if (location.hash === "#packages") setTimeout(() => $("packages").scrollIntoView({ block: "start" }), 300);
+    })();
+  </script>
+</body>
+</html>

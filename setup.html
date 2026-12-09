@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set up your society · Sponsorship Desk</title>
+  <meta name="theme-color" content="#07080d">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="shell" class="top"></header>
+
+  <main class="wrap">
+    <div id="loading" class="loading">Loading…</div>
+    <div id="page" hidden>
+      <div class="auth card" style="max-width:640px">
+        <div class="item-head">
+          <div>
+            <h1 id="step-title" style="margin-bottom:4px"></h1>
+            <div class="meta" id="step-count"></div>
+          </div>
+          <button type="button" class="btn ghost small" id="sample">Use a sample society</button>
+        </div>
+        <div class="steps-bar" id="steps-bar"></div>
+        <div class="sample-banner" id="sample-banner" hidden>
+          <strong>Sample answers.</strong> These are made-up details to show how set-up works. Change anything before you save, or <button type="button" class="linklike" id="clear-sample">clear them</button>.
+        </div>
+        <div id="msg" class="notice" hidden></div>
+
+        <form id="wizard" novalidate>
+          <!-- 1. Basics -->
+          <fieldset class="step" data-title="Your society" style="border:0;padding:0;margin:0">
+            <div class="field">
+              <label for="s-name">Society name</label>
+              <input id="s-name" maxlength="120" autocomplete="organization">
+              <div class="hint" id="name-hint"></div>
+            </div>
+            <div class="field">
+              <label for="s-uni">University</label>
+              <input id="s-uni" maxlength="120" value="LUMS">
+            </div>
+            <div class="field">
+              <label for="s-email">Society email <span class="hint">(optional)</span></label>
+              <input id="s-email" type="email" inputmode="email" maxlength="200" autocomplete="email" placeholder="e.g. dramaline@lums.edu.pk">
+              <div class="hint">Gets a copy (CC) of every email the desk sends for you, so the society keeps its own record.</div>
+            </div>
+            <div class="field">
+              <label for="s-pres">President's name</label>
+              <input id="s-pres" maxlength="120" autocomplete="name" placeholder="Used to sign outreach emails">
+            </div>
+            <div class="field">
+              <label>President's email</label>
+              <div class="meta" id="s-pres-email"></div>
+            </div>
+          </fieldset>
+
+          <!-- 2. Events -->
+          <fieldset class="step" data-title="Your events" style="border:0;padding:0;margin:0" hidden>
+            <div class="field">
+              <label for="s-planned">How many events will you hold this year?</label>
+              <input id="s-planned" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 3">
+            </div>
+            <div id="event-existing" class="item" hidden></div>
+            <div id="event-new">
+              <p class="meta">Add the event you're raising sponsorship for now. You can add more later from your desk.</p>
+              <div class="field"><label for="e-name">Event name</label><input id="e-name" maxlength="160" placeholder="e.g. Spring Sports Fest 2027"></div>
+              <div class="row2">
+                <div class="field"><label for="e-start">Start date</label><input id="e-start" type="date"></div>
+                <div class="field"><label for="e-end">End date</label><input id="e-end" type="date"></div>
+              </div>
+              <div class="row2">
+                <div class="field"><label for="e-aud">Expected audience</label><input id="e-aud" type="number" min="0" inputmode="numeric" placeholder="e.g. 1500"></div>
+                <div class="field"><label for="e-budget">Sponsorship goal (Rs)</label><input id="e-budget" type="number" min="0" inputmode="numeric" placeholder="e.g. 500000"></div>
+              </div>
+              <div class="field"><label for="e-venue">Venue</label><input id="e-venue" maxlength="160" placeholder="e.g. LUMS sports complex"></div>
+            </div>
+          </fieldset>
+
+          <!-- 3. Funding history -->
+          <fieldset class="step" data-title="Sponsorship you've had before" style="border:0;padding:0;margin:0" hidden>
+            <div class="field">
+              <label>Types of sponsorship you've accepted</label>
+              <div class="checks" id="funding">
+                <label><input type="checkbox" value="cash"> Cash</label>
+                <label><input type="checkbox" value="in_kind"> In-kind (products, food)</label>
+                <label><input type="checkbox" value="media_barter"> Media or barter</label>
+                <label><input type="checkbox" value="title"> Title sponsorship</label>
+                <label><input type="checkbox" value="category"> Category sponsorship</label>
+              </div>
+            </div>
+            <div class="row2">
+              <div class="field"><label for="s-min">Typical amount, from (Rs)</label><input id="s-min" type="number" min="0" inputmode="numeric" placeholder="e.g. 50000"></div>
+              <div class="field"><label for="s-max">to (Rs)</label><input id="s-max" type="number" min="0" inputmode="numeric" placeholder="e.g. 300000"></div>
+            </div>
+            <div class="field">
+              <label for="s-past">Past sponsors <span class="hint">(optional, one per line)</span></label>
+              <textarea id="s-past" rows="3" placeholder="Company names you've worked with"></textarea>
+            </div>
+          </fieldset>
+
+          <!-- 4. Goals -->
+          <fieldset class="step" data-title="What you're aiming for" style="border:0;padding:0;margin:0" hidden>
+            <div class="row2">
+              <div class="field"><label for="s-goal">Target per event (Rs)</label><input id="s-goal" type="number" min="0" inputmode="numeric" placeholder="e.g. 500000"></div>
+              <div class="field"><label for="s-deadline">Raise it by</label><input id="s-deadline" type="date"></div>
+            </div>
+            <div class="field">
+              <label>Sponsor categories you want</label>
+              <div class="checks" id="categories">
+                <label><input type="checkbox" value="telecom"> Telecom</label>
+                <label><input type="checkbox" value="banking"> Banking and fintech</label>
+                <label><input type="checkbox" value="fmcg"> Food, drinks, FMCG</label>
+                <label><input type="checkbox" value="tech"> Tech</label>
+                <label><input type="checkbox" value="retail"> Retail and sportswear</label>
+                <label><input type="checkbox" value="education"> Education</label>
+                <label><input type="checkbox" value="media"> Media</label>
+                <label><input type="checkbox" value="other"> Other</label>
+              </div>
+            </div>
+          </fieldset>
+
+          <!-- 5. Tone and style -->
+          <fieldset class="step" data-title="How you sound" style="border:0;padding:0;margin:0" hidden>
+            <div class="field">
+              <label>Tone for outreach emails</label>
+              <div class="radios" id="tone">
+                <label><input type="radio" name="tone" value="formal"> <span><strong>Formal</strong> <span class="meta">· polished, corporate</span></span></label>
+                <label><input type="radio" name="tone" value="friendly"> <span><strong>Friendly</strong> <span class="meta">· warm, conversational</span></span></label>
+                <label><input type="radio" name="tone" value="energetic"> <span><strong>Energetic</strong> <span class="meta">· upbeat, student-fest energy</span></span></label>
+              </div>
+            </div>
+            <div class="field">
+              <label for="s-files">Samples of what you send <span class="hint">(optional: past emails, proposal letters, your deck; PDF, Word, PowerPoint or text, up to 10 MB each)</span></label>
+              <input id="s-files" type="file" multiple accept=".pdf,.docx,.pptx,.txt">
+              <div class="meta" id="files-note"></div>
+            </div>
+            <div class="field">
+              <label for="s-style">Style note <span class="hint">(optional: leave blank and the AI writes one from your samples)</span></label>
+              <textarea id="s-style" rows="3" maxlength="1500" placeholder="e.g. Short paragraphs, mention our 5,000 Instagram followers, sign off as the Sponsorship Team"></textarea>
+            </div>
+          </fieldset>
+
+          <!-- Review -->
+          <fieldset class="step" data-title="Check your answers" style="border:0;padding:0;margin:0" hidden>
+            <p class="meta">This is what the AI will use to write in your society's voice. Tap Edit to change anything.</p>
+            <div id="review"></div>
+          </fieldset>
+
+          <div class="btn-row" style="justify-content:space-between;margin-top:18px">
+            <button type="button" class="btn ghost" id="back">Back</button>
+            <button type="submit" class="btn" id="next">Next</button>
+          </div>
+          <p class="fineprint" style="margin-top:10px"><a href="app.html">Skip for now</a>. Your answers are saved at every step.</p>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="lib.js"></script>
+  <script>
+    const msg = document.getElementById("msg");
+    const steps = [...document.querySelectorAll(".step")];
+    const nextBtn = document.getElementById("next");
+    const backBtn = document.getElementById("back");
+    const $ = id => document.getElementById(id);
+    let ctx, society, step = 0, existingEvent = null, isSample = false;
+
+    const FUNDING = { cash: "Cash", in_kind: "In-kind", media_barter: "Media or barter", title: "Title", category: "Category" };
+    const CATS = { telecom: "Telecom", banking: "Banking and fintech", fmcg: "Food, drinks, FMCG", tech: "Tech", retail: "Retail and sportswear", education: "Education", media: "Media", other: "Other" };
+    const checked = id => [...$(id).querySelectorAll("input:checked")].map(i => i.value);
+    const setChecked = (id, vals) => $(id).querySelectorAll("input").forEach(i => i.checked = (vals || []).includes(i.value));
+    const num = v => v === "" || v == null ? null : Number(v);
+
+    function render() {
+      steps.forEach((s, i) => s.hidden = i !== step);
+      $("step-title").textContent = steps[step].dataset.title;
+      $("step-count").textContent = step < 5 ? `Step ${step + 1} of 5` : "Review";
+      $("steps-bar").innerHTML = [0, 1, 2, 3, 4].map(i => `<span class="${i <= step ? "on" : ""}"></span>`).join("");
+      backBtn.style.visibility = step === 0 ? "hidden" : "visible";
+      nextBtn.textContent = step === 5 ? "Finish set-up" : step === 4 ? "Review" : "Next";
+      $("sample").hidden = step === 5;
+      if (step === 5) renderReview();
+      show(msg, "");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function profileRow() {
+      return {
+        society_id: society.id,
+        president_name: $("s-pres").value.trim() || null,
+        events_planned: num($("s-planned").value),
+        funding_types: checked("funding"),
+        amount_min: num($("s-min").value),
+        amount_max: num($("s-max").value),
+        past_sponsors: $("s-past").value.trim() || null,
+        goal_amount: num($("s-goal").value),
+        deadline: $("s-deadline").value || null,
+        sponsor_categories: checked("categories"),
+        tone: (document.querySelector('input[name="tone"]:checked') || {}).value || null,
+        style_note: $("s-style").value.trim() || null,
+        is_sample: isSample,
+        updated_at: new Date().toISOString(),
+      };
+    }
+
+    function validate() {
+      if (step === 0) {
+        if ($("s-name").value.trim().length < 2) return "Enter your society's name.";
+        if ($("s-email").value.trim() && !/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test($("s-email").value.trim())) return "The society email doesn't look right.";
+      }
+      if (step === 2) {
+        const a = num($("s-min").value), b = num($("s-max").value);
+        if (a != null && b != null && b < a) return "The top of the range is lower than the bottom.";
+      }
+      if (step === 1 && !existingEvent && $("e-name").value.trim()) {
+        if ($("e-start").value && $("e-end").value && $("e-end").value < $("e-start").value) return "The event's end date is before its start date.";
+      }
+      return "";
+    }
+
+    async function saveStep() {
+      const sEmail = $("s-email").value.trim().toLowerCase() || null;
+      if (step === 0 && isPresident(society) && ($("s-name").value.trim() !== society.name
+          || $("s-uni").value.trim() !== (society.university || "") || sEmail !== (society.contact_email || null))) {
+        const fields = { name: $("s-name").value.trim(), university: $("s-uni").value.trim() || "LUMS" };
+        if (sEmail !== (society.contact_email || null)) fields.contact_email = sEmail;
+        const { error } = await sb.from("societies").update(fields).eq("id", society.id);
+        if (error) throw error;
+        Object.assign(society, fields);
+      }
+      if (step === 1 && !existingEvent && $("e-name").value.trim().length >= 2) {
+        const { data, error } = await sb.from("events").insert({
+          society_id: society.id, name: $("e-name").value.trim(),
+          start_date: $("e-start").value || null, end_date: $("e-end").value || null,
+          audience_size: num($("e-aud").value), budget_goal: num($("e-budget").value),
+          venue: $("e-venue").value.trim() || null,
+        }).select().single();
+        if (error) throw error;
+        existingEvent = data; showExistingEvent(); refreshUsage(society);
+      }
+      const { error } = await sb.from("society_profile").upsert(profileRow());
+      if (error) throw error;
+    }
+
+    function showExistingEvent() {
+      if (!existingEvent) return;
+      const e = existingEvent;
+      $("event-existing").hidden = false;
+      $("event-new").hidden = true;
+      $("event-existing").innerHTML = `<strong>${escapeHtml(e.name)}</strong><div class="meta">${escapeHtml([
+        [fmtDate(e.start_date), fmtDate(e.end_date)].filter(Boolean).join(" – "), e.venue,
+        e.audience_size != null ? `${Number(e.audience_size).toLocaleString()} expected` : "",
+        e.budget_goal != null ? `Goal ${rs(e.budget_goal)}` : ""].filter(Boolean).join(" · "))}</div>
+        <div class="meta mt">Change events or add more from <a href="app.html">your desk</a>.</div>`;
+    }
+
+    function renderReview() {
+      const p = profileRow();
+      const row = (k, v, s) => `<dt>${k}</dt><dd>${v ? escapeHtml(v) : '<span class="muted">Not given</span>'} <button type="button" class="linklike" data-goto="${s}">Edit</button></dd>`;
+      const files = $("s-files").files;
+      $("review").innerHTML = `<dl class="review">
+        ${row("Society", [$("s-name").value.trim(), $("s-uni").value.trim(), $("s-email").value.trim()].filter(Boolean).join(", "), 0)}
+        ${row("President", p.president_name, 0)}
+        ${row("Events this year", p.events_planned != null ? String(p.events_planned) : "", 1)}
+        ${row("Current event", existingEvent ? existingEvent.name : $("e-name").value.trim(), 1)}
+        ${row("Sponsorship accepted", p.funding_types.map(f => FUNDING[f]).join(", "), 2)}
+        ${row("Typical amount", p.amount_min != null || p.amount_max != null ? [rs(p.amount_min), rs(p.amount_max)].filter(Boolean).join(" to ") : "", 2)}
+        ${row("Past sponsors", p.past_sponsors, 2)}
+        ${row("Target per event", rs(p.goal_amount), 3)}
+        ${row("Deadline", fmtDate(p.deadline), 3)}
+        ${row("Sponsor categories", p.sponsor_categories.map(c => CATS[c]).join(", "), 3)}
+        ${row("Tone", p.tone ? p.tone[0].toUpperCase() + p.tone.slice(1) : "", 4)}
+        ${row("Samples to upload", files.length ? [...files].map(f => f.name).join(", ") : "", 4)}
+        ${row("Style note", p.style_note, 4)}
+      </dl>`;
+    }
+    $("review").addEventListener("click", e => { if (e.target.dataset.goto) { step = Number(e.target.dataset.goto); render(); } });
+
+    async function finish() {
+      // 1. Upload samples.
+      const files = [...$("s-files").files];
+      const uploaded = [];
+      for (const f of files) {
+        nextBtn.textContent = `Uploading ${f.name}…`;
+        uploaded.push(await uploadFile(society, f, /deck|package/i.test(f.name) ? "deck" : "past_email"));
+      }
+      $("s-files").value = "";
+      // 2. Ask the AI to read the answers and samples (workflow 5). Answers are already saved.
+      nextBtn.textContent = "Analysing your style…";
+      try {
+        const out = await callWorkflow("setup_society", { file_ids: uploaded.map(u => u.id) }, society, { timeoutMs: 180000 });
+        if (out.style_note) { $("s-style").value = out.style_note; }
+        location.href = "app.html";
+      } catch (err) {
+        const go = document.createElement("a");
+        go.href = "app.html"; go.className = "btn small"; go.textContent = "Go to your desk";
+        showRetry(msg, `Your answers are saved. ${friendlyError(err).replace(" Your work is saved, so try again later.", "")} Drafts will use your answers until then.`, () => run(), "warn");
+        msg.appendChild(go);
+      }
+    }
+
+    async function run() {
+      const problem = validate();
+      if (problem) return show(msg, problem);
+      setBusy(nextBtn, true, "Saving…");
+      try {
+        await saveStep();
+        if (step === 5) { await finish(); return; }
+        step++; render();
+      } catch (err) {
+        showRetry(msg, friendlyError(err), run);
+      } finally {
+        setBusy(nextBtn, false);
+        nextBtn.textContent = step === 5 ? "Finish set-up" : step === 4 ? "Review" : "Next";
+      }
+    }
+
+    $("wizard").addEventListener("submit", e => { e.preventDefault(); run(); });
+    backBtn.addEventListener("click", () => { if (step > 0) { step--; render(); } });
+    $("s-files").addEventListener("change", () => {
+      const fs = [...$("s-files").files];
+      const big = fs.find(f => f.size > 10 * 1024 * 1024);
+      $("files-note").textContent = big ? `"${big.name}" is over 10 MB and can't be uploaded.` : fs.length ? `${fs.length} file(s) will upload when you finish.` : "";
+    });
+
+    // Sample society: clearly labelled, never saved as real unless the person goes on.
+    $("sample").addEventListener("click", () => {
+      isSample = true;
+      $("sample-banner").hidden = false;
+      $("s-pres").value = "Ayesha Khan (sample)";
+      $("s-planned").value = 3;
+      if (!existingEvent) {
+        $("e-name").value = "Sample Sports Fest 2027";
+        $("e-start").value = "2027-02-12"; $("e-end").value = "2027-02-14";
+        $("e-aud").value = 2500; $("e-budget").value = 600000; $("e-venue").value = "Campus sports complex";
+      }
+      setChecked("funding", ["cash", "in_kind", "category"]);
+      $("s-min").value = 50000; $("s-max").value = 250000;
+      $("s-past").value = "A local juice brand (in-kind drinks)\nA telecom company (category sponsor)";
+      $("s-goal").value = 600000; $("s-deadline").value = "2027-01-20";
+      setChecked("categories", ["telecom", "fmcg", "retail"]);
+      document.querySelector('input[name="tone"][value="energetic"]').checked = true;
+      $("s-style").value = "Upbeat and short. Lead with audience numbers and campus reach. Sign off as the Sponsorship Team.";
+    });
+    $("clear-sample").addEventListener("click", () => {
+      isSample = false; $("sample-banner").hidden = true;
+      ["s-pres", "s-planned", "s-min", "s-max", "s-past", "s-goal", "s-deadline", "s-style"].forEach(id => $(id).value = "");
+      if (!existingEvent) ["e-name", "e-start", "e-end", "e-aud", "e-budget", "e-venue"].forEach(id => $(id).value = "");
+      setChecked("funding", []); setChecked("categories", []);
+      document.querySelectorAll('input[name="tone"]').forEach(i => i.checked = false);
+    });
+
+    (async () => {
+      ctx = await boot();
+      if (!ctx) return;
+      society = ctx.society;
+      $("s-name").value = society.name;
+      $("s-uni").value = society.university || "LUMS";
+      $("s-email").value = society.contact_email || "";
+      if (!isPresident(society)) {
+        $("s-name").disabled = true; $("s-uni").disabled = true; $("s-email").disabled = true;
+        $("name-hint").textContent = "Only the president can change the society's details.";
+      }
+      const [{ data: p }, { data: ev }, { data: pres }] = await Promise.all([
+        sb.from("society_profile").select("*").eq("society_id", society.id).maybeSingle(),
+        sb.from("events").select("*").eq("society_id", society.id).order("created_at").limit(1),
+        sb.from("members").select("email").eq("society_id", society.id).eq("role", "president").limit(1),
+      ]);
+      $("s-pres-email").textContent = (pres && pres[0] && pres[0].email) || ctx.user.email;
+      existingEvent = ev && ev[0] || null;
+      showExistingEvent();
+      if (p) {
+        isSample = p.is_sample; $("sample-banner").hidden = !isSample;
+        $("s-pres").value = p.president_name || "";
+        $("s-planned").value = p.events_planned ?? "";
+        setChecked("funding", p.funding_types);
+        $("s-min").value = p.amount_min ?? ""; $("s-max").value = p.amount_max ?? "";
+        $("s-past").value = p.past_sponsors || "";
+        $("s-goal").value = p.goal_amount ?? ""; $("s-deadline").value = p.deadline || "";
+        setChecked("categories", p.sponsor_categories);
+        if (p.tone) document.querySelector(`input[name="tone"][value="${p.tone}"]`).checked = true;
+        $("s-style").value = p.style_note || "";
+      }
+      render();
+    })();
+  </script>
+</body>
+</html>

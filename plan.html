@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plan · Sponsorship Desk</title>
+  <meta name="theme-color" content="#07080d">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="shell" class="top"></header>
+
+  <main class="wrap">
+    <div id="loading" class="loading">Loading…</div>
+    <div id="msg" class="notice" hidden></div>
+    <div id="page" hidden>
+      <div class="page-head">
+        <h1>Plan and usage</h1>
+        <p id="current"></p>
+      </div>
+
+      <section class="card">
+        <h2>This month</h2>
+        <div class="bars" id="meters"></div>
+      </section>
+
+      <div class="grid mt">
+        <div class="card plan" id="free-card">
+          <h3>Free</h3>
+          <div class="price">Rs 0</div>
+          <ul>
+            <li>1 event</li>
+            <li>10 AI drafts a month</li>
+            <li>Team of up to 2</li>
+            <li>Answers from your uploaded deck</li>
+            <li>Pipeline and approval queue</li>
+          </ul>
+          <div id="free-action"></div>
+        </div>
+        <div class="card plan pro" id="pro-card">
+          <h3>Pro</h3>
+          <div class="price" id="pro-price"></div>
+          <ul>
+            <li>Unlimited events and drafts</li>
+            <li>Unlimited team: members draft, approvers approve</li>
+            <li>Weekly digest of sponsors who haven't replied</li>
+          </ul>
+          <div id="pro-action"></div>
+        </div>
+      </div>
+      <p class="fineprint mt">Pilot: no payment is taken. Upgrading switches your plan in test mode, and you can switch back any time.</p>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="lib.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    let society;
+    $("pro-price").textContent = cfg.PRO_PRICE_LABEL || "Rs ___ / month";
+
+    function render(u) {
+      const pro = u.plan === "pro";
+      $("current").textContent = pro ? "You're on Pro." : "You're on the Free plan.";
+      const meter = (label, used, limit) => {
+        const pct = limit ? Math.min(100, used / limit * 100) : 0;
+        return `<div class="bar-row" style="grid-template-columns:120px 1fr 90px"><span>${label}</span>
+          <span class="track"><span class="fill" style="width:${limit ? pct : 100}%;${limit && used >= limit ? "background:var(--warn-ink)" : ""}"></span></span>
+          <span class="right">${used}${limit ? " of " + limit : ""}</span></div>`;
+      };
+      $("meters").innerHTML = meter("Events", u.events_count, u.event_limit) + meter("Drafts", u.drafts_this_month, u.draft_limit) + meter("Team", u.members_count, u.member_limit);
+      $("free-card").style.borderColor = pro ? "" : "var(--brand)";
+      $("pro-card").style.borderColor = pro ? "var(--brand)" : "";
+      const pres = isPresident(society);
+      $("pro-action").innerHTML = pro ? '<span class="badge">Your plan</span>'
+        : pres ? '<button class="btn" id="up" type="button">Upgrade to Pro (test mode)</button>'
+        : '<p class="meta">Ask your president to upgrade.</p>';
+      $("free-action").innerHTML = !pro ? '<span class="badge">Your plan</span>'
+        : pres ? '<button class="btn ghost" id="down" type="button">Switch back to Free</button>' : "";
+      if ($("up")) $("up").onclick = () => change("pro", $("up"));
+      if ($("down")) $("down").onclick = () => {
+        if (u.events_count > 1 || u.members_count > 3) {
+          if (!confirm("On Free you keep everything you have, but can't add events, drafts beyond 10 a month or people beyond 3. Switch back?")) return;
+        }
+        change("free", $("down"));
+      };
+    }
+
+    async function change(plan, button) {
+      setBusy(button, true, "Switching…");
+      const { error } = await sb.rpc("change_plan", { sid: society.id, new_plan: plan });
+      if (error) { setBusy(button, false); return show($("msg"), friendlyError(error)); }
+      society.plan = plan;
+      render(await refreshUsage(society));
+      show($("msg"), plan === "pro" ? "You're on Pro. Limits are lifted." : "You're back on Free.", "ok");
+    }
+
+    (async () => {
+      const ctx = await boot();
+      if (!ctx) return;
+      society = ctx.society;
+      if (ctx.usage) render(ctx.usage);
+      else showRetry($("msg"), "We couldn't load your usage.", () => location.reload());
+    })();
+  </script>
+</body>
+</html>

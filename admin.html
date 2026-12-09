@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Admin · Sponsorship Desk</title>
+  <meta name="theme-color" content="#07080d">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="shell" class="top"></header>
+
+  <main class="wrap">
+    <div id="loading" class="loading">Loading…</div>
+    <div id="msg" class="notice" hidden></div>
+    <div id="page" hidden>
+      <div id="denied" hidden class="auth card">
+        <h1>Owners only</h1>
+        <p>This page is for the people who run Sponsorship Desk. <a href="app.html">Back to your desk</a>.</p>
+      </div>
+      <div id="admin" hidden>
+        <div class="page-head">
+          <h1>Admin</h1>
+          <p>Every customer society: sign-ups, usage, AI cost and failed runs this month. Data is checked on the server: only owner accounts get any rows.</p>
+        </div>
+        <div class="stats" id="totals"></div>
+        <div class="section-title"><h2>Societies</h2><button class="btn small ghost" id="refresh" type="button">Refresh</button></div>
+        <table class="table" id="table">
+          <thead><tr><th>Society</th><th>Plan</th><th>Signed up</th><th>Team</th><th>Events</th><th>Leads</th><th>Drafts (month)</th><th>AI runs (month)</th><th>Failed</th><th>AI cost (month)</th><th>Last active</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="section-title"><h2>Recent failed runs</h2></div>
+        <div class="stack" id="failures" style="margin-bottom:40px"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="lib.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const rsCost = n => "Rs " + Number(n || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
+
+    async function load() {
+      const [{ data: admin, error: e0 }, { data, error }] = await Promise.all([sb.rpc("is_admin"), sb.rpc("admin_overview")]);
+      if (e0 || error) return showRetry($("msg"), friendlyError(e0 || error), load);
+      if (admin !== true) { $("denied").hidden = false; return; }
+      $("admin").hidden = false;
+
+      const sum = k => data.reduce((a, r) => a + Number(r[k] || 0), 0);
+      const runs = sum("runs_this_month");
+      $("totals").innerHTML = [
+        [data.length, "societies signed up"],
+        [data.filter(r => r.plan === "pro").length, "on Pro"],
+        [data.filter(r => new Date(r.signed_up) > Date.now() - 7 * 864e5).length, "new in the last 7 days"],
+        [runs, "AI runs this month"],
+        [sum("failed_this_month"), "failed runs this month"],
+        [rsCost(sum("cost_pkr_this_month")), "AI cost this month"],
+        [runs ? rsCost(sum("cost_pkr_this_month") / runs) : "–", "average cost per run"],
+      ].map(([n, t]) => `<div class="stat"><b>${n}</b><span>${t}</span></div>`).join("");
+
+      $("table").querySelector("tbody").innerHTML = data.length ? data.map(r => `<tr>
+        <td data-label="Society"><strong>${escapeHtml(r.society_name)}</strong></td>
+        <td data-label="Plan"><span class="pill ${r.plan === "pro" ? "ok" : ""}">${r.plan === "pro" ? "Pro" : "Free"}</span></td>
+        <td data-label="Signed up">${fmtDate(r.signed_up)}</td>
+        <td data-label="Team">${r.member_count}</td>
+        <td data-label="Events">${r.event_count}</td>
+        <td data-label="Leads">${r.lead_count}</td>
+        <td data-label="Drafts (month)">${r.drafts_this_month}</td>
+        <td data-label="AI runs (month)">${r.runs_this_month}</td>
+        <td data-label="Failed">${r.failed_this_month ? `<span class="pill failed">${r.failed_this_month}</span>` : 0}</td>
+        <td data-label="AI cost (month)">${rsCost(r.cost_pkr_this_month)}</td>
+        <td data-label="Last active">${fmtDateTime(r.last_active)}</td></tr>`).join("")
+        : '<tr><td colspan="11" class="empty">No societies yet.</td></tr>';
+
+      // Owners can read every society's runs (RLS: is_admin()).
+      const { data: fails } = await sb.from("ai_runs").select("workflow, error, created_at, societies(name)")
+        .eq("status", "failed").order("created_at", { ascending: false }).limit(25);
+      $("failures").innerHTML = (fails || []).length ? fails.map(f => `<div class="item">
+        <div class="item-head"><strong>${escapeHtml(WORKFLOW_LABEL[f.workflow] || f.workflow)}</strong><span class="meta">${fmtDateTime(f.created_at)}</span></div>
+        <div class="meta">${escapeHtml(f.societies ? f.societies.name : "Unknown society")}</div>
+        <div class="meta" style="word-break:break-word">${escapeHtml(f.error || "No error message")}</div></div>`).join("")
+        : '<p class="empty">No failed runs.</p>';
+    }
+
+    $("refresh").addEventListener("click", load);
+    (async () => {
+      const ctx = await boot({ allowNoSociety: true });
+      if (!ctx) return;
+      load();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>History · Sponsorship Desk</title>
+  <meta name="theme-color" content="#07080d">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="shell" class="top"></header>
+
+  <main class="wrap">
+    <div id="loading" class="loading">Loading…</div>
+    <div id="msg" class="notice" hidden></div>
+    <div id="page" hidden>
+      <div class="page-head">
+        <h1>History</h1>
+        <p>Everything your society has run: drafts, replies, questions and documents, newest first, with the result of each.</p>
+      </div>
+      <div class="filters" id="filters" role="group" aria-label="Filter history"></div>
+      <div class="stack" id="list" style="margin-bottom:40px"></div>
+      <button class="btn ghost" id="more" type="button" hidden>Show older</button>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="lib.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    let society, items = [], filter = "all", shown = 30;
+    const FILTERS = [["all", "All"], ["draft", "Drafts"], ["reply", "Replies"], ["question", "Questions"], ["document", "Documents"], ["failed", "Problems"]];
+
+    async function load() {
+      const sid = society.id;
+      const [d, r, a, f] = await Promise.all([
+        sb.from("drafts").select("id, subject, status, created_at, leads(company)").eq("society_id", sid).order("created_at", { ascending: false }).limit(300),
+        sb.from("replies").select("id, label, amount, confidence, flagged, created_at, leads(company)").eq("society_id", sid).order("created_at", { ascending: false }).limit(300),
+        sb.from("ai_runs").select("id, workflow, status, error, created_at, duration_ms").eq("society_id", sid).order("created_at", { ascending: false }).limit(300),
+        sb.from("uploaded_files").select("id, file_name, created_at").eq("society_id", sid).order("created_at", { ascending: false }).limit(100),
+      ]);
+      const err = d.error || r.error || a.error || f.error;
+      if (err) return showRetry($("msg"), friendlyError(err), load);
+
+      items = [
+        ...d.data.map(x => ({ type: "draft", at: x.created_at, title: `Draft for ${x.leads ? x.leads.company : "a lead"}`,
+          sub: x.subject || "WhatsApp message", pill: [x.status, DRAFT_STATUS[x.status]], href: `approvals.html#d-${x.id}` })),
+        ...r.data.map(x => ({ type: "reply", at: x.created_at, title: `Reply from ${x.leads ? x.leads.company : "a sponsor"}`,
+          sub: [x.amount ? rs(x.amount) : "", x.confidence != null ? Math.round(x.confidence * 100) + "% sure" : "labelled by hand", x.flagged ? "flagged for a person" : ""].filter(Boolean).join(" · "),
+          pill: [x.label || "", REPLY_LABEL[x.label] || "Not labelled"], href: "pipeline.html" })),
+        ...f.data.map(x => ({ type: "document", at: x.created_at, title: `Uploaded ${x.file_name}`, sub: "", pill: ["", "Uploaded"], href: "deck.html" })),
+        // Runs: questions and document reading always; drafting and reply reading only when they failed
+        // (successful ones already appear above as a draft or a reply).
+        ...a.data.filter(x => x.status === "failed" || !["draft_outreach", "classify_reply"].includes(x.workflow)).map(x => ({
+          type: x.status === "failed" ? "failed" : x.workflow === "ask_deck" ? "question" : x.workflow === "index_deck" ? "document" : "run",
+          failed: x.status === "failed", at: x.created_at,
+          title: WORKFLOW_LABEL[x.workflow] || x.workflow,
+          sub: x.status === "failed" ? "Didn't finish. Nothing was lost; you can try again." : (x.duration_ms ? `took ${(x.duration_ms / 1000).toFixed(1)}s` : ""),
+          pill: x.status === "failed" ? ["failed", "Failed"] : ["ok", "Done"] })),
+      ].sort((p, q) => new Date(q.at) - new Date(p.at));
+      render();
+    }
+
+    function render() {
+      $("filters").innerHTML = FILTERS.map(([k, label]) => {
+        const n = k === "all" ? items.length : items.filter(i => i.type === k || (k === "failed" && i.failed)).length;
+        return `<button type="button" data-f="${k}" aria-pressed="${k === filter}">${label} (${n})</button>`;
+      }).join("");
+      const rows = items.filter(i => filter === "all" || i.type === filter || (filter === "failed" && i.failed));
+      if (!rows.length) {
+        $("list").innerHTML = `<p class="empty">${items.length ? "Nothing here yet." : 'Nothing yet. Your first draft, reply or question will show up here. Start on the <a href="leads.html">Leads</a> page.'}</p>`;
+        $("more").hidden = true;
+        return;
+      }
+      $("list").innerHTML = rows.slice(0, shown).map(i => `<${i.href ? `a href="${i.href}"` : "div"} class="item" style="display:block;color:inherit;text-decoration:none">
+        <div class="item-head"><strong>${escapeHtml(i.title)}</strong><span class="pill ${i.pill[0]}">${escapeHtml(i.pill[1])}</span></div>
+        <div class="meta">${fmtDateTime(i.at)}${i.sub ? " · " + escapeHtml(i.sub) : ""}</div>
+      </${i.href ? "a" : "div"}>`).join("");
+      $("more").hidden = rows.length <= shown;
+    }
+
+    $("filters").addEventListener("click", e => { if (e.target.dataset.f) { filter = e.target.dataset.f; shown = 30; render(); } });
+    $("more").addEventListener("click", () => { shown += 30; render(); });
+
+    (async () => {
+      const ctx = await boot();
+      if (!ctx) return;
+      society = ctx.society;
+      load();
+    })();
+  </script>
+</body>
+</html>

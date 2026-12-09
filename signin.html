@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sign in · Sponsorship Desk</title>
+  <meta name="theme-color" content="#07080d">
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -21,13 +23,17 @@
       <form id="form" novalidate>
         <div class="field">
           <label for="email">Email</label>
-          <input id="email" name="email" type="email" required autocomplete="email">
+          <input id="email" name="email" type="email" required autocomplete="email" inputmode="email">
         </div>
         <div class="field">
           <label for="password">Password</label>
-          <input id="password" name="password" type="password" required autocomplete="current-password">
+          <div class="pw">
+            <input id="password" name="password" type="password" required autocomplete="current-password">
+            <button type="button" data-toggle-pw="password" aria-pressed="false">Show</button>
+          </div>
         </div>
-        <button class="btn" id="submit" type="submit">Sign in</button>
+        <button class="btn block" id="submit" type="submit">Sign in</button>
+        <p class="fineprint" style="margin:12px 0 0"><a href="reset.html">Forgot your password?</a></p>
       </form>
       <p class="fineprint" style="margin-top:16px">New here? <a href="signup.html">Create your society's account</a></p>
     </div>
@@ -40,7 +46,11 @@
     const msg = document.getElementById("msg");
     const form = document.getElementById("form");
     const button = document.getElementById("submit");
-    if (guardConfig(msg)) currentSession().then(s => { if (s) location.href = "app.html"; });
+    wirePasswordToggles();
+    // Only same-site page names, never a full address.
+    const nextParam = new URLSearchParams(location.search).get("next") || "";
+    const next = /^[a-z]+\.html(\?[\w=&%-]*)?$/.test(nextParam) ? nextParam : "app.html";
+    if (guardConfig(msg)) currentSession().then(s => { if (s) location.href = next; });
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -54,7 +64,7 @@
       try {
         const { error } = await sb.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        location.href = "app.html";
+        location.href = next;
       } catch (err) {
         show(msg, friendlyError(err));
       } finally {

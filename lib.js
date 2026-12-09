@@ -6,8 +6,13 @@ const configMissing =
 
 const sb = configMissing ? null : supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
 
+// ---------------------------------------------------------------------
+// Messages
+// ---------------------------------------------------------------------
+
 // Turn technical errors into messages a customer can act on (A9).
 function friendlyError(err) {
+  if (err && err.friendly) return err.friendly;
   const msg = (err && (err.message || err.error_description || String(err))) || "";
   if (msg.startsWith("PLAN_LIMIT: ")) return msg.replace("PLAN_LIMIT: ", "");
   if (/Invalid login credentials/i.test(msg)) return "That email and password don't match. Check them and try again.";
@@ -15,16 +20,33 @@ function friendlyError(err) {
   if (/Email not confirmed/i.test(msg)) return "Please confirm your email first: open the link we sent you, then sign in.";
   if (/invalid.*email|email.*invalid|validate email/i.test(msg)) return "That email address doesn't look right. Check for typos, like a full stop at the end.";
   if (/Password should be at least/i.test(msg)) return "Use a password of at least 8 characters.";
+  if (/same.*password|different from the old/i.test(msg)) return "Choose a password different from your old one.";
   if (/rate limit|too many/i.test(msg)) return "Too many attempts in a short time. Wait a minute and try again.";
-  if (/Failed to fetch|NetworkError|network/i.test(msg)) return "We couldn't reach the server. Check your connection and try again.";
+  if (/Failed to fetch|NetworkError|network|Load failed/i.test(msg)) return "We couldn't reach the server. Check your connection and try again.";
   if (/row-level security/i.test(msg)) return "You don't have permission to do that for this society.";
+  if (/JWT expired|invalid JWT|not authenticated/i.test(msg)) return "Your sign-in has expired. Sign in again to continue.";
+  if (/duplicate key/i.test(msg)) return "That's already saved.";
+  if (/exceeded the maximum allowed size|Payload too large/i.test(msg)) return "That file is too large. Use a file under 10 MB.";
+  // Messages our own database functions raise are already written for customers.
+  if (/^(Only |That |This |Hand |Sign in|Change the plan|A sent draft|You are already|Use "Make|Unknown plan)/.test(msg)) return msg;
   return "Something went wrong on our side. Please try again. If it keeps happening, tell us what you were doing.";
 }
 
 function show(el, text, kind = "error") {
+  if (!el) return;
   el.textContent = text;
   el.className = "notice " + kind;
   el.hidden = !text;
+  if (text && kind !== "ok" && el.scrollIntoView) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+// A message with a "Try again" button (A9).
+function showRetry(el, text, retry, kind = "error") {
+  show(el, text + " ", kind);
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "btn small"; b.textContent = "Try again";
+  b.onclick = () => { show(el, ""); retry(); };
+  el.appendChild(b);
 }
 
 function guardConfig(el) {
@@ -35,6 +57,56 @@ function guardConfig(el) {
   return true;
 }
 
+function setBusy(button, busy, label) {
+  if (!button) return;
+  button.disabled = busy;
+  if (busy) { button.dataset.label = button.textContent; button.textContent = label || "Please wait…"; }
+  else if (button.dataset.label) button.textContent = button.dataset.label;
+}
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+async function copyText(text, button) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const t = document.createElement("textarea");
+    t.value = text; document.body.appendChild(t); t.select();
+    document.execCommand("copy"); t.remove();
+  }
+  if (button) { const old = button.textContent; button.textContent = "Copied"; setTimeout(() => button.textContent = old, 1500); }
+}
+
+// ---------------------------------------------------------------------
+// Formatting and fixed vocabulary
+// ---------------------------------------------------------------------
+
+const rs = n => n == null || n === "" ? "" : "Rs " + Number(n).toLocaleString("en-PK");
+const fmtDate = d => d ? new Date(String(d).length === 10 ? d + "T00:00:00" : d)
+  .toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+const fmtDateTime = d => d ? new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+
+const LEAD_STATUS = {
+  new: "New", contacted: "Contacted", interested: "Interested",
+  wants_call: "Wants a call", needs_human: "Needs a human", declined: "Declined",
+};
+const REPLY_LABEL = { interested: "Interested", declined: "Declined", wants_call: "Wants a call", needs_human: "Needs a human" };
+const DRAFT_STATUS = { pending: "Waiting for approval", approved: "Approved", rejected: "Rejected", sent: "Sent" };
+const ROLE_LABEL = { president: "President", approver: "Approver", member: "Member" };
+const WORKFLOW_LABEL = {
+  draft_outreach: "AI drafting", index_deck: "Reading your document", classify_reply: "Reading the reply",
+  setup_society: "Set-up analysis", ask_deck: "Ask your deck", send_email: "Email sending", read_inbox: "Reading the desk inbox", digest: "Weekly digest",
+};
+
+const canApprove = society => !!society && (society.role === "president" || society.role === "approver");
+const isPresident = society => !!society && society.role === "president";
+
+// ---------------------------------------------------------------------
+// Session and society
+// ---------------------------------------------------------------------
+
 async function currentSession() {
   if (!sb) return null;
   const { data } = await sb.auth.getSession();
@@ -43,26 +115,46 @@ async function currentSession() {
 
 async function requireSession() {
   const session = await currentSession();
-  if (!session) { location.href = "signin.html"; return null; }
+  if (!session) {
+    const back = location.pathname.split("/").pop() + location.search;
+    location.href = "signin.html" + (back && !back.startsWith("app.html") ? "?next=" + encodeURIComponent(back) : "");
+    return null;
+  }
   return session;
 }
 
-// Returns the signed-in user's society. On first sign-in, creates it from the
-// society name given at sign-up; the database makes the creator its president.
-async function getMySociety(user) {
-  const { data, error } = await sb
-    .from("members")
-    .select("role, societies(id, name, plan, university)")
-    .eq("user_id", user.id)
-    .limit(1);
+async function fetchMembership(user) {
+  const q = cols => sb.from("members").select(`role, societies(${cols})`).eq("user_id", user.id).limit(1);
+  let { data, error } = await q("id, name, plan, university, join_code, contact_email");
+  // Until the 11 December migration adds contact_email, read the society without it.
+  if (error && /contact_email/.test(error.message || "")) ({ data, error } = await q("id, name, plan, university, join_code"));
   if (error) throw error;
   if (data.length && data[0].societies) return { ...data[0].societies, role: data[0].role };
+  return null;
+}
 
-  const name = (user.user_metadata && user.user_metadata.society_name) || "";
+// Returns the signed-in user's society. On first sign-in, joins with the code
+// or creates the society named at sign-up (the database makes the creator its president).
+async function getMySociety(user) {
+  const existing = await fetchMembership(user);
+  if (existing) return existing;
+
+  const meta = user.user_metadata || {};
+  if (meta.join_code) {
+    const { error } = await sb.rpc("join_society", { code: meta.join_code });
+    // A wrong code shouldn't trap the person: the desk shows the error with join/create options.
+    if (error) { window.JOIN_ERROR = friendlyError(error); return null; }
+    return fetchMembership(user);
+  }
+  const name = meta.society_name || "";
   if (!name.trim()) return null;
-  const { data: created, error: e2 } = await sb
+  return createSociety(name);
+}
+
+async function createSociety(name) {
+  const { data: created, error } = await sb
     .from("societies").insert({ name: name.trim() }).select().single();
-  if (e2) throw e2;
+  if (error) throw error;
   return { ...created, role: "president" };
 }
 
@@ -71,12 +163,253 @@ async function signOut() {
   location.href = "index.html";
 }
 
-function setBusy(button, busy, label) {
-  button.disabled = busy;
-  if (busy) { button.dataset.label = button.textContent; button.textContent = label || "Please wait…"; }
-  else if (button.dataset.label) button.textContent = button.dataset.label;
+// ---------------------------------------------------------------------
+// App shell: top bar, plan usage on every page, page tabs
+// ---------------------------------------------------------------------
+
+const NAV = [
+  ["app.html", "Desk"],
+  ["leads.html", "Leads"],
+  ["contacts.html", "Contacts"],
+  ["approvals.html", "Approvals"],
+  ["reply.html", "Replies"],
+  ["mail.html", "Mail record"],
+  ["pipeline.html", "Pipeline"],
+  ["deck.html", "Deck & packages"],
+  ["history.html", "History"],
+  ["setup.html", "Set-up"],
+  ["team.html", "Team"],
+  ["plan.html", "Plan"],
+];
+
+function renderShell(session, society) {
+  const shell = document.getElementById("shell");
+  if (!shell) return;
+  const here = location.pathname.split("/").pop() || "app.html";
+  const tabs = society ? NAV.map(([href, label]) =>
+    `<a href="${href}"${href === here ? ' aria-current="page"' : ""}>${label}</a>`).join("") : "";
+  shell.className = "top app-top";
+  shell.innerHTML = `
+    <div class="wrap bar">
+      <a class="logo" href="app.html" aria-label="Sponsorship Desk"><em class="lw">Sponsorship</em> <span>Desk</span></a>
+      <div class="bar-right">
+        <a class="usage-pill" id="usage-pill" href="plan.html" hidden></a>
+        <details class="account">
+          <summary aria-label="Account menu">${escapeHtml((session.user.email || "?")[0].toUpperCase())}</summary>
+          <div class="account-menu">
+            <div class="hint">${escapeHtml(session.user.email)}</div>
+            ${society ? `<div class="hint">${escapeHtml(society.name)} · ${ROLE_LABEL[society.role] || ""}</div>` : ""}
+            <a href="tour.html">How it works</a>
+            <a href="reset.html">Change password</a>
+            <button type="button" class="linklike" id="signout">Sign out</button>
+          </div>
+        </details>
+      </div>
+    </div>
+    ${tabs ? `<nav class="tabs" aria-label="Pages"><div class="wrap tabs-inner" id="tabs">${tabs}</div></nav>` : ""}`;
+  document.getElementById("signout").addEventListener("click", signOut);
+  if (window.addThemeToggle) window.addThemeToggle(shell.querySelector(".bar-right"));
+  const current = shell.querySelector('[aria-current="page"]');
+  if (current && current.scrollIntoView) current.scrollIntoView({ inline: "center", block: "nearest" });
+  window.scrollTo(0, 0);
+  // Owners also get the admin page.
+  sb.rpc("is_admin").then(({ data }) => {
+    if (data === true && document.getElementById("tabs")) {
+      document.getElementById("tabs").insertAdjacentHTML("beforeend",
+        `<a href="admin.html"${here === "admin.html" ? ' aria-current="page"' : ""}>Admin</a>`);
+      if (here === "admin.html") document.querySelector('#tabs [href="admin.html"]').scrollIntoView({ inline: "center", block: "nearest" });
+    }
+  });
 }
 
-function escapeHtml(s) {
-  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let USAGE = null;
+async function refreshUsage(society) {
+  const { data, error } = await sb.rpc("society_usage", { sid: society.id });
+  if (error || !data || !data.length) return USAGE;
+  USAGE = data[0];
+  const pill = document.getElementById("usage-pill");
+  if (pill) {
+    pill.hidden = false;
+    pill.innerHTML = USAGE.plan === "free"
+      ? `Free · <span class="u-ev">${USAGE.events_count}/${USAGE.event_limit} event · </span>${USAGE.drafts_this_month}/${USAGE.draft_limit} drafts`
+      : `Pro · ${USAGE.drafts_this_month} drafts<span class="u-ev"> this month</span>`;
+    pill.title = "Your plan and this month's usage. Tap to see plans.";
+    pill.classList.toggle("full", USAGE.plan === "free" && USAGE.drafts_this_month >= USAGE.draft_limit);
+  }
+  return USAGE;
+}
+
+// Every signed-in page starts here. Returns { session, user, society, usage } or null.
+async function boot({ allowNoSociety = false } = {}) {
+  const msg = document.getElementById("msg");
+  const loading = document.getElementById("loading");
+  const done = () => { if (loading) loading.hidden = true; };
+  if (!guardConfig(msg)) { done(); return null; }
+  const session = await requireSession();
+  if (!session) return null;
+  let society;
+  try {
+    society = await getMySociety(session.user);
+  } catch (err) {
+    done();
+    renderShell(session, null);
+    showRetry(msg, friendlyError(err), () => location.reload());
+    return null;
+  }
+  if (!society && !allowNoSociety) { location.href = "app.html"; return null; }
+  renderShell(session, society);
+  const usage = society ? await refreshUsage(society) : null;
+  done();
+  const page = document.getElementById("page");
+  if (page) page.hidden = false;
+  return { session, user: session.user, society, usage };
+}
+
+// ---------------------------------------------------------------------
+// n8n workflows (A5, A9)
+// ---------------------------------------------------------------------
+
+// Log a failure the customer saw, so it shows on the admin page.
+async function logFailure(workflow, society, error) {
+  try {
+    const { data } = await sb.auth.getUser();
+    if (!data.user || !society) return;
+    await sb.from("ai_runs").insert({
+      society_id: society.id, user_id: data.user.id, workflow,
+      status: "failed", error: String(error).slice(0, 500),
+    });
+  } catch { /* logging must never break the page */ }
+}
+
+// WhatsApp drafts have no subject (email drafts always do).
+// Newer columns (added by a later migration): read without them if that migration hasn't run yet.
+async function selectWithFallback(table, full, basic, build) {
+  let r = await build(sb.from(table).select(full));
+  if (r.error && /column|relationship|schema cache/i.test(r.error.message || "")) r = await build(sb.from(table).select(basic));
+  return r;
+}
+
+// True for a Pakistani mobile (the kind WhatsApp works with).
+function isMobile(phone) { return /^(\+?92|0)?3\d{9}$/.test(String(phone || "").replace(/\D/g, "").replace(/^0092/, "92")); }
+
+function isWhatsApp(draft) { return draft.channel ? draft.channel === "whatsapp" : !draft.subject; }
+
+// wa.me link that opens a chat with the text filled in. Pakistani numbers like 0300 1234567 become 92300...
+// With no number, WhatsApp asks which chat to use.
+function waLink(phone, text) {
+  let n = String(phone || "").replace(/\D/g, "");
+  if (n.startsWith("00")) n = n.slice(2);
+  if (/^03\d{9}$/.test(n)) n = "92" + n.slice(1);
+  if (/^3\d{9}$/.test(n)) n = "92" + n;
+  return `https://wa.me/${n.length >= 10 ? n : ""}?text=${encodeURIComponent(text || "")}`;
+}
+
+// POST to an n8n webhook with the user's sign-in token. Returns the JSON reply.
+// Throws an error whose .friendly is safe to show the customer.
+async function callWorkflow(name, payload, society, { timeoutMs = 90000 } = {}) {
+  const label = WORKFLOW_LABEL[name] || "The AI";
+  const url = (cfg.N8N || {})[name];
+  const fail = (friendly, technical, log = true) => {
+    if (log) logFailure(name, society, technical);
+    const e = new Error(technical); e.friendly = friendly; throw e;
+  };
+  if (!url) fail(`${label} isn't switched on yet. Your work is saved, so try again later.`, "Webhook address not set in config.js");
+
+  const { data } = await sb.auth.getSession();
+  const token = data.session && data.session.access_token;
+  if (!token) fail("Your sign-in has expired. Sign in again to continue.", "No session", false);
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  let res;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify({ society_id: society.id, ...payload }),
+      signal: ctrl.signal,
+    });
+  } catch (err) {
+    fail(err.name === "AbortError"
+      ? `${label} is taking too long. Nothing was lost. Try again in a minute.`
+      : `We couldn't reach ${label.toLowerCase()} right now. Nothing was lost. Try again in a minute.`, String(err));
+  } finally {
+    clearTimeout(timer);
+  }
+
+  let body = null;
+  try { body = await res.json(); } catch { /* not JSON */ }
+  if (Array.isArray(body)) body = body[0] || null;   // n8n sometimes wraps replies in a list
+  if (!res.ok || (body && body.ok === false)) {
+    const m = body && (body.error || body.message);
+    // n8n logs its own failures and says so with logged: true.
+    const alreadyLogged = !!(body && body.logged === true);
+    if (res.status === 401 || res.status === 403) fail("Your sign-in has expired. Sign in again to continue.", `HTTP ${res.status}`, !alreadyLogged);
+    if (m && String(m).startsWith("PLAN_LIMIT: ")) fail(String(m).replace("PLAN_LIMIT: ", ""), m, false);
+    fail(m && String(m).length < 200 ? String(m) : `${label} had a problem. Nothing was lost. Try again in a minute.`,
+         `HTTP ${res.status}: ${m || "no message"}`, !alreadyLogged);
+  }
+  if (!body) fail(`${label} sent back an empty answer. Try again.`, `HTTP ${res.status}: empty or non-JSON body`);
+  return body;
+}
+
+// Load this society's events into a <select>. Returns the list.
+async function loadEventOptions(select, society, { includeNone = true } = {}) {
+  const { data, error } = await sb.from("events").select("id, name").eq("society_id", society.id)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  select.innerHTML = (includeNone ? '<option value="">No specific event</option>' : "") +
+    data.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join("");
+  if (data.length === 1) select.value = data[0].id;
+  return data;
+}
+
+// "Show" buttons next to password fields: <button data-toggle-pw="password-input-id">.
+function wirePasswordToggles() {
+  document.querySelectorAll("[data-toggle-pw]").forEach(b => {
+    const input = document.getElementById(b.dataset.togglePw);
+    b.addEventListener("click", () => {
+      const showIt = input.type === "password";
+      input.type = showIt ? "text" : "password";
+      b.textContent = showIt ? "Hide" : "Show";
+      b.setAttribute("aria-pressed", String(showIt));
+    });
+  });
+}
+
+// ---------------------------------------------------------------------
+// File uploads (private folder per society) and indexing (B8, workflow 2)
+// ---------------------------------------------------------------------
+
+const UPLOAD_TYPES = {
+  "application/pdf": "PDF",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "PowerPoint",
+  "text/plain": "text",
+};
+const UPLOAD_EXT = /\.(pdf|docx|pptx|txt)$/i;
+const FILE_KIND = { deck: "Sponsorship deck", package: "Sponsorship packages", past_email: "Past email or letter", event_doc: "Event document", other: "Other" };
+
+// Uploads one file and records it. Returns the uploaded_files row. Throws friendly errors.
+async function uploadFile(society, file, kind) {
+  const bad = m => { const e = new Error(m); e.friendly = m; return e; };
+  if (!UPLOAD_EXT.test(file.name) && !UPLOAD_TYPES[file.type]) throw bad(`"${file.name}" isn't a PDF, Word, PowerPoint or text file.`);
+  if (file.size > 10 * 1024 * 1024) throw bad(`"${file.name}" is larger than 10 MB. Compress it or split it, then try again.`);
+  if (file.size === 0) throw bad(`"${file.name}" is empty.`);
+  const safe = file.name.replace(/[^\w.\-]+/g, "_").slice(-80);
+  const path = `${society.id}/${Date.now()}-${safe}`;
+  const up = await sb.storage.from("society-files").upload(path, file, { contentType: file.type || undefined, upsert: false });
+  if (up.error) throw up.error;
+  const { data, error } = await sb.from("uploaded_files")
+    .insert({ society_id: society.id, storage_path: path, file_name: file.name, kind })
+    .select().single();
+  if (error) throw error;
+  return data;
+}
+
+// Asks n8n to read a stored file into the knowledge base. Throws friendly errors.
+function indexFile(society, row) {
+  return callWorkflow("index_deck", {
+    file_id: row.id, storage_path: row.storage_path, file_name: row.file_name, kind: row.kind,
+  }, society, { timeoutMs: 180000 });
 }

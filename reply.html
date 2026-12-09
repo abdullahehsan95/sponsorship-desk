@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paste a reply · Sponsorship Desk</title>
+  <meta name="theme-color" content="#07080d">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="shell" class="top"></header>
+
+  <main class="wrap">
+    <div id="loading" class="loading">Loading…</div>
+    <div id="msg" class="notice" hidden></div>
+    <div id="page" hidden>
+      <div class="page-head">
+        <h1>Paste a sponsor's reply</h1>
+        <p>Copy a sponsor's reply from email or WhatsApp and paste it here. The AI marks it interested, declined, wants a call or needs a human, notes any amount, and updates your pipeline.</p>
+      </div>
+
+      <div class="two-col">
+        <section class="card">
+          <form id="form" novalidate>
+            <div class="row2">
+              <div class="field"><label for="lead">Which company replied?</label><select id="lead"></select></div>
+              <div class="field"><label for="channel">Where did they reply?</label><select id="channel">
+                <option value="whatsapp">WhatsApp</option><option value="email">Email</option></select></div>
+            </div>
+            <div class="field">
+              <label for="text">Their reply</label>
+              <textarea id="text" rows="9" maxlength="20000" placeholder="Paste the whole reply here. Roman Urdu is fine."></textarea>
+            </div>
+            <div id="form-msg" class="notice" hidden></div>
+            <div class="btn-row">
+              <button class="btn" id="go" type="submit">Read reply with AI</button>
+              <button class="btn ghost" id="manual-open" type="button">Label it myself</button>
+            </div>
+          </form>
+
+          <div id="manual" class="mt" hidden>
+            <h3>Label it yourself</h3>
+            <div class="row2">
+              <div class="field"><label for="m-label">Label</label>
+                <select id="m-label">
+                  <option value="interested">Interested</option><option value="wants_call">Wants a call</option>
+                  <option value="declined">Declined</option><option value="needs_human">Needs a human</option>
+                </select></div>
+              <div class="field"><label for="m-amount">Amount mentioned (Rs)</label><input id="m-amount" type="number" min="0" inputmode="numeric" placeholder="Optional"></div>
+            </div>
+            <button class="btn ghost" id="m-save" type="button">Save reply</button>
+          </div>
+
+          <div id="result" class="item mt" hidden></div>
+        </section>
+
+        <section>
+          <h2>Recent replies</h2>
+          <div class="stack" id="recent"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="lib.js"></script>
+  <script src="import.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const formMsg = $("form-msg");
+    let society, leads = [];
+
+    async function loadLeads() {
+      const { data, error } = await sb.from("leads").select("id, company, status, contact_name, contact_designation, contact_email, contact_phone").eq("society_id", society.id).order("company");
+      if (error) return showRetry($("msg"), friendlyError(error), loadLeads);
+      leads = data;
+      if (!data.length) {
+        $("lead").innerHTML = '<option value="">No leads yet</option>';
+        show(formMsg, "Add the company on the Leads page first, then paste its reply here.", "warn");
+        formMsg.insertAdjacentHTML("beforeend", ' <a href="leads.html">Go to Leads</a>');
+        $("go").disabled = true; $("manual-open").disabled = true;
+        return;
+      }
+      $("lead").innerHTML = '<option value="">Choose a company</option>' + data.map(l => `<option value="${l.id}">${escapeHtml(l.company)}</option>`).join("");
+      const want = new URLSearchParams(location.search).get("lead");
+      if (want && data.some(l => l.id === want)) $("lead").value = want;
+    }
+
+    async function loadRecent() {
+      const { data, error } = await sb.from("replies").select("id, raw_text, label, amount, confidence, flagged, created_at, leads(company)")
+        .eq("society_id", society.id).order("created_at", { ascending: false }).limit(15);
+      if (error) return;
+      $("recent").innerHTML = data.length ? data.map(r => `<div class="item">
+        <div class="item-head"><strong>${escapeHtml(r.leads ? r.leads.company : "Unknown company")}</strong>
+          <span>${r.flagged ? '<span class="pill warn">Flagged</span> ' : ""}<span class="pill ${r.label || ""}">${REPLY_LABEL[r.label] || "Not labelled"}</span></span></div>
+        <div class="meta">${fmtDateTime(r.created_at)}${r.amount ? " · " + rs(r.amount) : ""}${r.confidence != null ? " · " + Math.round(r.confidence * 100) + "% sure" : " · labelled by hand"}</div>
+        <div class="meta" style="margin-top:4px">${escapeHtml(r.raw_text.slice(0, 160))}${r.raw_text.length > 160 ? "…" : ""}</div>
+      </div>`).join("") : '<p class="empty">No replies yet.</p>';
+    }
+
+    function check() {
+      if (!$("lead").value) return "Choose which company replied.";
+      if ($("text").value.trim().length < 2) return "Paste the reply first.";
+      return "";
+    }
+
+    function showResult(r) {
+      const sure = r.confidence != null ? Math.round(Number(r.confidence) * 100) : null;
+      const label = r.label || "needs_human";
+      $("result").hidden = false;
+      $("result").innerHTML = `
+        <div class="item-head"><strong>${escapeHtml(leads.find(l => l.id === $("lead").value)?.company || "")}</strong><span class="pill ${label}">${REPLY_LABEL[label]}</span></div>
+        <div class="meta">${r.amount ? "Amount mentioned: " + rs(r.amount) + " · " : "No amount mentioned · "}${sure != null ? sure + "% sure" : "Labelled by hand"}</div>
+        ${r.flagged ? '<div class="notice warn">This reply looks unusual (it may be spam or contain instructions to the AI). A person should read it.</div>' : ""}
+        ${label === "needs_human" && !r.flagged ? '<div class="notice warn">The AI wasn\'t sure, so this is on your "needs a human" list.</div>' : ""}
+        ${contactsHtml(r.contacts)}
+        <div class="btn-row"><a class="btn small" href="pipeline.html">See pipeline</a><button class="btn small ghost" type="button" id="another">Paste another</button></div>`;
+      $("another").onclick = () => { $("result").hidden = true; $("text").value = ""; $("text").focus(); };
+    }
+
+    // Contact details the AI found in the reply. n8n only keeps details that appear word for word in the
+    // reply; nothing is saved until someone taps "Save contact".
+    let found = [], lastReplyId = null;
+    function contactsHtml(contacts) {
+      found = Array.isArray(contacts) ? contacts : [];
+      if (!found.length) return "";
+      return `<h3 class="mt" style="margin-bottom:4px">Contact details in this reply</h3>` + found.map((c, i) => {
+        const line = [c.name && (c.designation ? `${c.name} (${c.designation})` : c.name), c.phone, c.email].filter(Boolean).map(escapeHtml).join(" · ");
+        const can = c.phone || c.email;
+        return `<div class="meta" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0">${line}
+          ${can ? `<button class="btn small ghost" type="button" data-save-contact="${i}">Save contact</button>` : '<span class="hint">(no phone or email to save)</span>'}</div>`;
+      }).join("") + '<div class="notice" id="contact-msg" hidden></div>';
+    }
+
+    async function saveContact(i, button) {
+      const c = found[i], leadId = $("lead").value, lead = leads.find(l => l.id === leadId);
+      const phone = c.phone ? normalisePhone(c.phone) : null;
+      setBusy(button, true, "Saving…");
+      try {
+        const { error } = await sb.from("lead_contacts").insert({
+          society_id: society.id, lead_id: leadId, name: c.name || null, designation: c.designation || null,
+          email: c.email || null, phone, source: $("channel").value === "whatsapp" ? "whatsapp" : "reply", reply_id: lastReplyId,
+        });
+        if (error) throw error;
+        // Fill the lead's own contact fields where they are still empty, so drafts and WhatsApp links use them.
+        const patch = {};
+        if (!lead.contact_phone && phone) patch.contact_phone = phone;
+        if (!lead.contact_email && c.email) patch.contact_email = c.email;
+        if (!lead.contact_name && c.name) { patch.contact_name = c.name; if (c.designation) patch.contact_designation = c.designation; }
+        if (Object.keys(patch).length) {
+          const { error: e2 } = await sb.from("leads").update(patch).eq("id", leadId);
+          if (e2) throw e2;
+          Object.assign(lead, patch);
+        }
+        button.textContent = "Saved"; button.disabled = true;
+        show($("contact-msg"), `Saved to ${lead.company}${Object.keys(patch).length ? " and filled in the lead's missing details" : ""}.`, "ok");
+      } catch (err) {
+        setBusy(button, false);
+        show($("contact-msg"), friendlyError(err));
+      }
+    }
+
+    async function classify() {
+      const problem = check();
+      if (problem) return show(formMsg, problem);
+      show(formMsg, "");
+      const b = $("go"); setBusy(b, true, "Reading… (up to a minute)");
+      try {
+        const out = await callWorkflow("classify_reply", { lead_id: $("lead").value, text: $("text").value.trim(), channel: $("channel").value }, society);
+        lastReplyId = out.reply_id || null;
+        showResult(out);
+        loadRecent();
+      } catch (err) {
+        showRetry(formMsg, friendlyError(err) + " You can also label it yourself.", classify);
+      } finally {
+        setBusy(b, false);
+      }
+    }
+
+    async function saveManual() {
+      const problem = check();
+      if (problem) return show(formMsg, problem);
+      const label = $("m-label").value;
+      const amount = $("m-amount").value === "" ? null : Number($("m-amount").value);
+      const b = $("m-save"); setBusy(b, true, "Saving…");
+      try {
+        const { error } = await sb.from("replies").insert({ society_id: society.id, lead_id: $("lead").value, raw_text: $("text").value.trim(), label, amount });
+        if (error) throw error;
+        const upd = { status: label };
+        if (amount != null) upd.amount_mentioned = amount;
+        const { error: e2 } = await sb.from("leads").update(upd).eq("id", $("lead").value);
+        if (e2) throw e2;
+        $("manual").hidden = true;
+        showResult({ label, amount, confidence: null });
+        loadRecent();
+      } catch (err) { show(formMsg, friendlyError(err)); }
+      finally { setBusy(b, false); }
+    }
+
+    $("form").addEventListener("submit", e => { e.preventDefault(); classify(); });
+    $("manual-open").addEventListener("click", () => { $("manual").hidden = !$("manual").hidden; });
+    $("m-save").addEventListener("click", saveManual);
+    $("result").addEventListener("click", e => {
+      const b = e.target.closest("[data-save-contact]");
+      if (b) saveContact(Number(b.dataset.saveContact), b);
+    });
+
+    (async () => {
+      const ctx = await boot();
+      if (!ctx) return;
+      society = ctx.society;
+      await loadLeads();
+      loadRecent();
+    })();
+  </script>
+</body>
+</html>

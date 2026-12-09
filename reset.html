@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reset password · Sponsorship Desk</title>
+  <meta name="theme-color" content="#07080d">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="index.html">Sponsorship <span>Desk</span></a>
+      <nav class="nav"><a class="btn ghost small" href="signin.html">Sign in</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="auth card">
+      <div id="msg" class="notice" hidden></div>
+
+      <form id="ask" novalidate>
+        <h1>Forgot your password?</h1>
+        <p class="hint">Enter your account's email and we'll send you a link to choose a new password.</p>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" type="email" autocomplete="email" inputmode="email" required>
+        </div>
+        <button class="btn block" id="ask-btn" type="submit">Send reset link</button>
+      </form>
+
+      <form id="set" novalidate hidden>
+        <h1>Choose a new password</h1>
+        <div class="field">
+          <label for="pw">New password <span class="hint">(at least 8 characters)</span></label>
+          <div class="pw">
+            <input id="pw" type="password" autocomplete="new-password" minlength="8" required>
+            <button type="button" data-toggle-pw="pw" aria-pressed="false">Show</button>
+          </div>
+        </div>
+        <button class="btn block" id="set-btn" type="submit">Save new password</button>
+      </form>
+
+      <p class="fineprint" style="margin-top:16px"><a href="signin.html">Back to sign in</a></p>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="lib.js"></script>
+  <script>
+    const msg = document.getElementById("msg");
+    const ask = document.getElementById("ask");
+    const set = document.getElementById("set");
+    wirePasswordToggles();
+
+    function showSetForm() { ask.hidden = true; set.hidden = false; }
+
+    if (guardConfig(msg)) {
+      // Arriving from the email link signs the person in for recovery.
+      sb.auth.onAuthStateChange((event) => { if (event === "PASSWORD_RECOVERY") showSetForm(); });
+      // Already signed in (from the account menu): change password directly.
+      currentSession().then(s => { if (s) showSetForm(); });
+      if (/error_description=/.test(location.hash)) {
+        show(msg, "That reset link has expired or was already used. Ask for a new one below.");
+      }
+    }
+
+    ask.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = ask.email.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(email)) return show(msg, "That email address doesn't look right.");
+      const b = document.getElementById("ask-btn"); setBusy(b, true, "Sending…");
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: new URL("reset.html", location.href).href });
+      setBusy(b, false);
+      if (error) return show(msg, friendlyError(error));
+      // Same message whether or not the account exists, so emails can't be probed.
+      show(msg, "If an account uses that email, a reset link is on its way. Check your inbox and spam folder.", "ok");
+    });
+
+    set.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const password = document.getElementById("pw").value;
+      if (password.length < 8) return show(msg, "Use a password of at least 8 characters.");
+      const b = document.getElementById("set-btn"); setBusy(b, true, "Saving…");
+      const { error } = await sb.auth.updateUser({ password });
+      setBusy(b, false);
+      if (error) return show(msg, friendlyError(error));
+      show(msg, "Password saved. Taking you to your desk…", "ok");
+      setTimeout(() => location.href = "app.html", 1200);
+    });
+  </script>
+</body>
+</html>

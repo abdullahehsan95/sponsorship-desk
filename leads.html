@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leads · Sponsorship Desk</title>
+  <meta name="theme-color" content="#07080d">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="shell" class="top"></header>
+
+  <main class="wrap">
+    <div id="loading" class="loading">Loading…</div>
+    <div id="msg" class="notice" hidden></div>
+    <div id="page" hidden>
+      <div class="page-head">
+        <h1>Leads</h1>
+        <p>The companies you want to approach. Import last year's sheet or add them one by one, then let the AI draft a tailored email for each. Nothing is sent until it's approved.</p>
+      </div>
+
+      <div class="two-col">
+        <section>
+          <div class="section-title" style="margin-top:0"><h2>Your leads</h2><span class="meta"><span id="count"></span> <button class="linklike" id="export" type="button" hidden>Download as CSV</button></span></div>
+          <input id="search" type="search" placeholder="Search companies, contacts or numbers" aria-label="Search leads" style="margin-bottom:12px">
+          <div class="stack" id="list"></div>
+        </section>
+
+        <section>
+        <section class="card" id="import-card">
+          <h2>Import from a spreadsheet</h2>
+          <p class="meta">Upload a CSV or Excel file (.xlsx, .xls), for example last year's sponsor list. We find the company, contact, designation, phone (or WhatsApp) and email columns for you, and keep extra numbers in the notes; check them before anything is added. Companies already in your leads are skipped. <a href="#" id="template">Download a template</a></p>
+          <div id="imp-msg" class="notice" hidden></div>
+          <div class="field"><label for="imp-file">Spreadsheet</label><input id="imp-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.ods,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></div>
+          <details id="paste-box">
+            <summary>Or paste rows instead</summary>
+            <p class="meta">Paste straight from Excel or Google Sheets (with the header row if you have one), or type one company per line: <code>Company, Contact name, email</code>.</p>
+            <textarea id="bulk" rows="5" placeholder="Acme Telecom, Sara Ali, sara@acme.example&#10;Fresh Juice Co"></textarea>
+            <button class="btn ghost small" id="bulk-read" type="button" style="margin-top:8px">Check these rows</button>
+          </details>
+          <div id="imp-preview" hidden>
+            <h3 class="mt" style="margin-bottom:4px">Check the columns</h3>
+            <p class="meta" id="imp-source"></p>
+            <label class="meta" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="imp-has-header" style="width:auto"> First row is a header</label>
+            <div style="overflow-x:auto"><table class="table" id="imp-table"></table></div>
+            <div class="field mt"><label for="imp-event">For event</label><select id="imp-event"></select></div>
+            <p class="meta" id="imp-summary"></p>
+            <div class="btn-row">
+              <button class="btn" id="imp-go" type="button">Import</button>
+              <button class="btn ghost" id="imp-cancel" type="button">Cancel</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card mt">
+          <h2>Add a company</h2>
+          <div id="form-msg" class="notice" hidden></div>
+          <form id="form" novalidate>
+            <div class="field"><label for="company">Company</label><input id="company" maxlength="160" placeholder="e.g. Acme Telecom" autocomplete="organization"></div>
+            <div class="field"><label for="contact">Contact name <span class="hint">(optional)</span></label><input id="contact" maxlength="120" autocomplete="off"></div>
+            <div class="field"><label for="designation">Designation <span class="hint">(optional)</span></label><input id="designation" maxlength="120" autocomplete="off" placeholder="e.g. Brand Manager"></div>
+            <div class="field"><label for="email">Contact email <span class="hint">(optional, needed to email)</span></label><input id="email" type="email" inputmode="email" maxlength="200" autocomplete="off"></div>
+            <div class="field"><label for="phone">Phone / WhatsApp <span class="hint">(optional)</span></label><input id="phone" type="tel" inputmode="tel" maxlength="40" autocomplete="off" placeholder="03xx xxxxxxx"></div>
+            <div class="field"><label for="event">For event</label><select id="event"></select></div>
+            <button class="btn" id="add" type="submit">Add lead</button>
+          </form>
+
+        </section>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="lib.js"></script>
+  <script src="import.js"></script>
+  <script>
+    const msg = document.getElementById("msg");
+    const formMsg = document.getElementById("form-msg");
+    const form = document.getElementById("form");
+    const $ = id => document.getElementById(id);
+    let society, leads = [], draftsByLead = {}, packages = [], firstRender = true;
+    const emailOk = e => !e || /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(e);
+
+    async function load() {
+      const [l, d] = await Promise.all([
+        sb.from("leads").select("id, company, contact_name, contact_email, contact_phone, contact_designation, notes, event_id, status, amount_mentioned, last_contacted_at, created_at, events(name)")
+          .eq("society_id", society.id).order("created_at", { ascending: false }),
+        sb.from("drafts").select("id, lead_id, status").eq("society_id", society.id),
+      ]);
+      if (l.error || d.error) return showRetry(msg, friendlyError(l.error || d.error), load);
+      // Packages (added 12 Dec): the "Ask for" list. Missing table before that migration = no packages.
+      const pk = await sb.from("packages").select("id, name, amount, includes, event_ids, in_kind").eq("society_id", society.id).order("amount", { ascending: false });
+      packages = pk.error ? [] : pk.data;
+      leads = l.data;
+      draftsByLead = {};
+      d.data.forEach(x => (draftsByLead[x.lead_id] = draftsByLead[x.lead_id] || []).push(x));
+      render();
+      // leads.html?lead=<id> (from Contacts or the quick start): jump to that company and open drafting.
+      const want = new URLSearchParams(location.search).get("lead");
+      if (firstRender && want && $("lead-" + want)) {
+        $("lead-" + want).scrollIntoView({ block: "center" });
+        if ($("lead-" + want).querySelector('[data-act="draft-open"]')) openDraftOptions(want);
+      }
+      firstRender = false;
+    }
+
+    function render() {
+      const q = $("search").value.trim().toLowerCase();
+      const rows = leads.filter(x => !q || [x.company, x.contact_name, x.contact_email, x.contact_phone, x.contact_designation, x.notes].join(" ").toLowerCase().includes(q));
+      $("count").textContent = leads.length ? `${leads.length} total` : "";
+      $("export").hidden = !leads.length;
+      if (!leads.length) { $("list").innerHTML = '<p class="empty">No leads yet. Import your sponsor sheet, or add the first company you want to approach.</p>'; return; }
+      if (!rows.length) { $("list").innerHTML = '<p class="empty">No leads match your search.</p>'; return; }
+      $("list").innerHTML = rows.map(x => {
+        const drafts = draftsByLead[x.id] || [];
+        const open = drafts.find(dr => dr.status === "pending" || dr.status === "approved");
+        const who = [x.contact_name && (x.contact_designation ? `${x.contact_name} (${x.contact_designation})` : x.contact_name), x.contact_email, x.contact_phone].filter(Boolean).join(" · ");
+        return `<div class="item" id="lead-${x.id}">
+          <div class="item-head"><strong>${escapeHtml(x.company)}</strong><span class="pill ${x.status}">${LEAD_STATUS[x.status]}</span></div>
+          <div class="meta">${escapeHtml(who || "No contact yet")}${x.events ? " · " + escapeHtml(x.events.name) : ""}${x.amount_mentioned ? " · " + rs(x.amount_mentioned) : ""}</div>
+          ${x.notes ? `<div class="meta">${escapeHtml(x.notes)}</div>` : ""}
+          <div class="notice" hidden></div>
+          <div class="draft-opts" hidden>
+            <div class="row2">
+              <div class="field"><label for="ch-${x.id}">Send by</label><select id="ch-${x.id}">
+                <option value="whatsapp">WhatsApp</option><option value="email">Email</option></select></div>
+              <div class="field"><label for="lang-${x.id}">Language</label><select id="lang-${x.id}">
+                <option value="english">English</option><option value="roman_urdu">Roman Urdu</option><option value="mixed">Mix of both</option></select></div>
+            </div>
+            <div class="meta" id="to-${x.id}" style="margin:-4px 0 12px"></div>
+            ${packagesFor(x).length ? `<div class="field"><label for="pkg-${x.id}">Ask for</label><select id="pkg-${x.id}">
+                <option value="">Let the AI pick the best package</option>
+                ${packagesFor(x).map(p => `<option value="${p.id}">${escapeHtml(packageLabel(p))}</option>`).join("")}
+                <option value="other">Something else (type it below)</option></select></div>` : ""}
+            <div class="field" id="askf-${x.id}"${packagesFor(x).length ? " hidden" : ""}><label for="ask-${x.id}">Ask for <span class="hint">(optional, e.g. Gold package or Rs 300,000)</span></label>
+              <input id="ask-${x.id}" maxlength="120" placeholder="Leave empty to let the AI pick from your deck">
+              ${packages.length ? "" : `<div class="hint" style="margin-top:4px">Tip: <a href="deck.html#packages">add your packages</a> to pick one here.</div>`}</div>
+            <div class="btn-row"><button class="btn small" data-act="draft" data-id="${x.id}">Write draft with AI</button><button class="btn small ghost" data-act="write" data-id="${x.id}">Write it myself</button><button class="linklike" data-act="draft-close" data-id="${x.id}">Cancel</button></div>
+          </div>
+          <div class="btn-row main-acts">
+            ${open ? `<a class="btn small ghost" href="approvals.html#d-${open.id}">${open.status === "pending" ? "Draft waiting for approval" : "Approved draft ready"}</a>`
+                   : `<button class="btn small" data-act="draft-open" data-id="${x.id}">Draft with AI</button>`}
+            <button class="btn small ghost" data-act="write" data-id="${x.id}">Write it myself</button>
+            ${isPresident(society) ? `<button class="linklike" data-act="delete" data-id="${x.id}">Delete</button>` : ""}
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    // Packages that cover this lead's event (a package with no events covers all of them).
+    const packagesFor = lead => packages.filter(p => !p.event_ids || !p.event_ids.length || !lead.event_id || p.event_ids.includes(lead.event_id));
+    const packageLabel = p => p.name + (p.amount ? " · " + rs(p.amount) : "") + (p.in_kind ? " (in kind)" : "");
+    function askText(id) {
+      const sel = $("pkg-" + id), typed = $("ask-" + id).value.trim();
+      if (sel && sel.value && sel.value !== "other") {
+        const p = packages.find(x => x.id === sel.value);
+        return { ask: (packageLabel(p) + (p.includes ? ": " + p.includes : "")).slice(0, 200), package_id: p.id };
+      }
+      return { ask: typed || null, package_id: null };
+    }
+
+    // Who the message goes to, shown before drafting and saved on the draft.
+    function recipient(lead, channel) {
+      const name = [lead.contact_name, lead.contact_designation && `(${lead.contact_designation})`].filter(Boolean).join(" ");
+      if (channel === "whatsapp") return { text: lead.contact_phone ? `For ${name || lead.company} on WhatsApp · ${lead.contact_phone}${isMobile(lead.contact_phone) ? "" : " (this doesn't look like a mobile number)"}`
+                                                                 : `No WhatsApp number for ${lead.company} yet. You can still draft it and pick the chat yourself.`, warn: !isMobile(lead.contact_phone) };
+      return { text: lead.contact_email ? `For ${name || lead.company} by email · ${lead.contact_email}` : `No email for ${lead.company} yet. Add one before sending.`, warn: !lead.contact_email };
+    }
+    function showRecipient(id) {
+      const lead = leads.find(x => x.id === id), r = recipient(lead, $("ch-" + id).value);
+      const el = $("to-" + id);
+      el.innerHTML = escapeHtml(r.text) + (r.warn ? ` · <a href="contacts.html">Contacts</a>` : "");
+      el.style.color = r.warn ? "var(--warn-ink)" : "";
+    }
+    // Saves who and what a draft was for (columns from the 12 Dec migration; skipped quietly before it runs).
+    async function saveDraftDetails(draftId, lead, channel, language, askInfo) {
+      if (!draftId) return;
+      await sb.from("drafts").update({ channel, language: language || null, ask: askInfo.ask, package_id: askInfo.package_id,
+        to_name: lead.contact_name || null, to_phone: channel === "whatsapp" ? lead.contact_phone || null : null,
+        to_email: channel === "email" ? lead.contact_email || null : null }).eq("id", draftId).then(() => {}, () => {});
+    }
+
+    // Remember the last channel and language picked, so a society that works on WhatsApp in Roman Urdu
+    // doesn't have to pick them every time.
+    const PREF_KEY = "sd-draft-prefs";
+    const prefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch { return {}; } };
+
+    function openDraftOptions(id) {
+      const el = $("lead-" + id), lead = leads.find(x => x.id === id), p = prefs();
+      // Default channel: what the society used last, else whatever contact detail the lead has.
+      $("ch-" + id).value = p.channel || (lead.contact_phone && !lead.contact_email ? "whatsapp" : lead.contact_email ? "email" : "whatsapp");
+      $("lang-" + id).value = p.language || "english";
+      showRecipient(id);
+      el.querySelector(".draft-opts").hidden = false;
+      el.querySelector(".main-acts").hidden = true;
+    }
+    function closeDraftOptions(id) {
+      const el = $("lead-" + id);
+      el.querySelector(".draft-opts").hidden = true;
+      el.querySelector(".main-acts").hidden = false;
+    }
+
+    async function draftWithAI(id, button) {
+      const box = $("lead-" + id).querySelector(".notice");
+      const channel = $("ch-" + id).value, language = $("lang-" + id).value, askInfo = askText(id), ask = askInfo.ask;
+      localStorage.setItem(PREF_KEY, JSON.stringify({ channel, language }));
+      show(box, "");
+      const lead = leads.find(x => x.id === id);
+      // Friendly stop before calling the AI; the database enforces it anyway.
+      const u = await refreshUsage(society);
+      if (u && u.plan === "free" && u.drafts_this_month >= u.draft_limit) {
+        show(box, "You've used this month's 10 free drafts. Upgrade to Pro for unlimited drafts, or write this one yourself.", "warn");
+        return box.insertAdjacentHTML("beforeend", ' <a href="plan.html">See plans</a>');
+      }
+      setBusy(button, true, "Drafting… (up to a minute)");
+      try {
+        const out = await callWorkflow("draft_outreach", { lead_id: id, event_id: lead.event_id || null, channel, language, ...(ask ? { ask } : {}), ...(askInfo.package_id ? { package_id: askInfo.package_id } : {}) }, society);
+        await saveDraftDetails(out.draft_id, lead, channel, language, askInfo);
+        await refreshUsage(society);
+        location.href = "approvals.html" + (out.draft_id ? "#d-" + out.draft_id : "");
+      } catch (err) {
+        setBusy(button, false);
+        showRetry(box, friendlyError(err), () => draftWithAI(id, button));
+        box.insertAdjacentHTML("beforeend", ` <button class="btn small ghost" data-act="write" data-id="${id}">Write it myself</button>`);
+      }
+    }
+
+    async function writeMyself(id) {
+      const lead = leads.find(x => x.id === id);
+      // WhatsApp messages have no subject; that is how the approval queue tells them apart.
+      const opts = $("lead-" + id).querySelector(".draft-opts");
+      const whatsapp = ((!opts.hidden && $("ch-" + id).value) || prefs().channel || (lead.contact_phone && !lead.contact_email ? "whatsapp" : "email")) === "whatsapp";
+      const first = lead.contact_name ? lead.contact_name.split(" ")[0] : "";
+      const row = whatsapp
+        ? { subject: null, body: `Assalam o Alaikum${first ? " " + first : ""},\n\n\n\n${society.name}` }
+        : { subject: `Sponsorship opportunity for ${lead.company}`,
+            body: `${lead.contact_name ? `Dear ${lead.contact_name},` : "Dear team,"}\n\n\n\nBest regards,\n${society.name}` };
+      const { data, error } = await sb.from("drafts").insert({ society_id: society.id, lead_id: id, ...row }).select().single();
+      if (!error) await saveDraftDetails(data.id, lead, whatsapp ? "whatsapp" : "email", null, { ask: null, package_id: null });
+      if (error) {
+        const box = $("lead-" + id).querySelector(".notice");
+        show(box, friendlyError(error), String(error.message).startsWith("PLAN_LIMIT") ? "warn" : "error");
+        return;
+      }
+      location.href = "approvals.html#d-" + data.id;
+    }
+
+    $("list").addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-act]");
+      if (!b) return;
+      const id = b.dataset.id;
+      if (b.dataset.act === "draft-open") openDraftOptions(id);
+      if (b.dataset.act === "draft-close") closeDraftOptions(id);
+      if (b.dataset.act === "draft") draftWithAI(id, b);
+      if (b.dataset.act === "write") writeMyself(id);
+      if (b.dataset.act === "delete") {
+        const lead = leads.find(x => x.id === id);
+        if (!confirm(`Delete ${lead.company}? Its drafts and replies are deleted too.`)) return;
+        const { error } = await sb.from("leads").delete().eq("id", id);
+        if (error) return show(msg, friendlyError(error));
+        load();
+      }
+    });
+    $("search").addEventListener("input", render);
+    $("list").addEventListener("change", e => {
+      const id = e.target.id;
+      if (id.startsWith("ch-")) showRecipient(id.slice(3));
+      if (id.startsWith("pkg-")) $("askf-" + id.slice(4)).hidden = e.target.value !== "other";
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      show(formMsg, "");
+      const company = $("company").value.trim();
+      const email = $("email").value.trim();
+      if (company.length < 2) return show(formMsg, "Enter the company's name.");
+      if (!emailOk(email)) return show(formMsg, "That email address doesn't look right.");
+      if (leads.some(x => x.company.toLowerCase() === company.toLowerCase()) && !confirm(`${company} is already in your leads. Add it again?`)) return;
+      const b = $("add"); setBusy(b, true, "Adding…");
+      const { error } = await sb.from("leads").insert({
+        society_id: society.id, company, contact_name: $("contact").value.trim() || null,
+        contact_email: email || null, event_id: $("event").value || null,
+        contact_phone: normalisePhone($("phone").value), contact_designation: $("designation").value.trim() || null,
+      });
+      setBusy(b, false);
+      if (error) return show(formMsg, friendlyError(error));
+      ["company", "contact", "email", "phone", "designation"].forEach(k => $(k).value = "");
+      show(formMsg, `${company} added. Tap "Draft with AI" on it when you're ready.`, "ok");
+      $("company").focus();
+      load();
+    });
+
+    // ---------- Import from a spreadsheet or pasted rows ----------
+    const imp = { rows: [], headerRow: 0, mapping: [], source: "" };
+    const impMsg = $("imp-msg");
+
+    function startPreview(rows, source) {
+      rows = rows.map(r => (r || []).map(c => String(c ?? "").trim())).filter(r => r.some(Boolean));
+      if (!rows.length) return show(impMsg, "We couldn't find any rows to import.");
+      const width = Math.max(...rows.map(r => r.length));
+      rows = rows.map(r => r.concat(Array(width - r.length).fill("")));
+      imp.rows = rows; imp.source = source;
+      imp.headerRow = findHeaderRow(rows);
+      $("imp-has-header").checked = !looksLikeData(rows[imp.headerRow]) && rows.length > 1;
+      remap();
+    }
+
+    function headers() {
+      return $("imp-has-header").checked ? imp.rows[imp.headerRow] : imp.rows[0].map((_, i) => "Column " + (i + 1));
+    }
+    function dataRows() {
+      return $("imp-has-header").checked ? imp.rows.slice(imp.headerRow + 1) : imp.rows.slice(imp.headerRow);
+    }
+    function remap() {
+      imp.mapping = guessMapping(headers(), dataRows().slice(0, 20));
+      drawPreview();
+    }
+
+    function drawPreview() {
+      const hs = headers(), data = dataRows();
+      const opts = f => Object.entries(IMPORT_FIELDS).map(([k, v]) => `<option value="${k}" ${k === f ? "selected" : ""}>${v}</option>`).join("");
+      $("imp-table").innerHTML = `<thead><tr>${hs.map((h, i) => `<th>${escapeHtml(h || "Column " + (i + 1))}<br><select data-col="${i}" aria-label="What column ${i + 1} holds">${opts(imp.mapping[i])}</select></th>`).join("")}</tr></thead>
+        <tbody>${data.slice(0, 4).map(r => `<tr>${r.map((c, i) => `<td data-label="${escapeHtml(hs[i] || "Column " + (i + 1))}">${escapeHtml(c)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+      $("imp-source").textContent = `${imp.source}: ${data.length} row${data.length === 1 ? "" : "s"}. The first ${Math.min(4, data.length)} are shown. Change a column's label if we guessed wrong.`;
+      summarise();
+      $("imp-preview").hidden = false;
+      show(impMsg, "");
+    }
+
+    function summarise() {
+      const { rows, skipped } = buildLeadRows(dataRows(), imp.mapping, leads.map(x => x.company));
+      const parts = [`<strong>${rows.length} compan${rows.length === 1 ? "y" : "ies"} ready to add.</strong>`];
+      if (skipped.duplicate.length) parts.push(`${skipped.duplicate.length} already in your leads or repeated, skipped (${escapeHtml(skipped.duplicate.slice(0, 3).join(", "))}${skipped.duplicate.length > 3 ? "…" : ""}).`);
+      if (skipped.empty) parts.push(`${skipped.empty} row${skipped.empty > 1 ? "s have" : " has"} no company name, skipped.`);
+      if (skipped.badEmail) parts.push(`${skipped.badEmail} email${skipped.badEmail > 1 ? "s" : ""} looked wrong; kept in the lead's notes so you can fix ${skipped.badEmail > 1 ? "them" : "it"}.`);
+      if (skipped.badPhone) parts.push(`${skipped.badPhone} phone number${skipped.badPhone > 1 ? "s were" : " was"} turned into scientific notation by Excel (like 3.00E+09). Noted on the lead so you can fix ${skipped.badPhone > 1 ? "them" : "it"}; to avoid this, format the phone column as Text before saving.`);
+      if (skipped.tooMany) parts.push(`Only the first ${IMPORT_MAX_ROWS} are imported at once; ${skipped.tooMany} left for a second import.`);
+      if (!imp.mapping.includes("company")) parts.unshift("Choose which column holds the company name.");
+      $("imp-summary").innerHTML = parts.join(" ");
+      $("imp-go").disabled = !rows.length;
+      $("imp-go").textContent = rows.length ? `Import ${rows.length} compan${rows.length === 1 ? "y" : "ies"}` : "Nothing to import";
+      return rows;
+    }
+
+    function resetImport() {
+      imp.rows = []; $("imp-preview").hidden = true; $("imp-file").value = "";
+    }
+
+    $("imp-table").addEventListener("change", e => {
+      const sel = e.target.closest("select[data-col]");
+      if (!sel) return;
+      const i = Number(sel.dataset.col), f = sel.value;
+      // One column per field (notes can be several): free the field elsewhere.
+      if (!["notes", "ignore"].includes(f)) imp.mapping = imp.mapping.map((x, j) => j !== i && x === f ? "notes" : x);
+      imp.mapping[i] = f;
+      drawPreview();
+    });
+    $("imp-has-header").addEventListener("change", remap);
+    $("imp-cancel").addEventListener("click", () => { resetImport(); show(impMsg, ""); });
+
+    $("imp-file").addEventListener("change", async () => {
+      const f = $("imp-file").files[0];
+      if (!f) return;
+      show(impMsg, "Reading " + f.name + "…", "ok");
+      try {
+        const { rows, sheet, sheets } = await readSheetFile(f);
+        startPreview(rows, f.name + (sheets > 1 ? ` (sheet "${sheet}")` : ""));
+      } catch (err) {
+        $("imp-file").value = "";
+        show(impMsg, friendlyError(err));
+      }
+    });
+
+    $("bulk-read").addEventListener("click", () => {
+      const text = $("bulk").value.trim();
+      if (!text) return show(impMsg, "Paste at least one company, one per line.");
+      const lines = text.split(/\r?\n/).filter(l => l.trim());
+      const sep = lines.some(l => l.includes("\t")) ? "\t" : ",";
+      startPreview(lines.map(l => l.split(sep)), "Pasted rows");
+    });
+
+    $("imp-go").addEventListener("click", async () => {
+      const rows = summarise();
+      if (!rows.length) return;
+      const b = $("imp-go"); setBusy(b, true, "Importing…");
+      const event_id = $("imp-event").value || null;
+      let added = 0;
+      try {
+        for (let i = 0; i < rows.length; i += 200) {
+          const chunk = rows.slice(i, i + 200).map(r => ({ ...r, society_id: society.id, event_id, source: "import" }));
+          const { error } = await sb.from("leads").insert(chunk);
+          if (error) throw error;
+          added += chunk.length;
+        }
+        setBusy(b, false);
+        resetImport(); $("bulk").value = ""; $("paste-box").open = false;
+        show(impMsg, `Imported ${added} compan${added === 1 ? "y" : "ies"}. Tap "Draft with AI" on any of them when you're ready.`, "ok");
+        load();
+      } catch (err) {
+        setBusy(b, false);
+        const done = added ? ` ${added} were added before the problem; importing again skips them.` : "";
+        showRetry(impMsg, friendlyError(err) + done, () => { load().then(() => { if (imp.rows.length) drawPreview(); }); });
+        if (added) load();
+      }
+    });
+
+    const download = (name, text) => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(["﻿" + text], { type: "text/csv;charset=utf-8" }));
+      a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    $("template").addEventListener("click", e => {
+      e.preventDefault();
+      download("sponsor-leads-template.csv", toCsv([
+        ["Company", "Contact name", "Designation", "Phone", "WhatsApp", "Email", "Notes"],
+        ["Acme Telecom", "Sara Ali", "Brand Manager", "042 111 222 333", "0300 1234567", "sara@acme.example", "Sponsored our 2025 fest"],
+        ["Example Foods", "Bilal Khan", "Marketing Lead", "", "+92 321 7654321", "", "Two numbers in one cell also work: 0300 1111111 / 0321 2222222"],
+      ]));
+    });
+    $("export").addEventListener("click", () => {
+      download(`${society.name.replace(/[^\w]+/g, "-")}-leads.csv`, toCsv([
+        ["Company", "Contact name", "Designation", "Phone", "Email", "Event", "Status", "Amount mentioned (Rs)", "Last contacted", "Notes"],
+        ...leads.map(x => [x.company, x.contact_name, x.contact_designation, localPhone(x.contact_phone), x.contact_email, x.events && x.events.name,
+          LEAD_STATUS[x.status], x.amount_mentioned, x.last_contacted_at ? fmtDate(x.last_contacted_at) : "", x.notes]),
+      ]));
+    });
+
+    (async () => {
+      const ctx = await boot();
+      if (!ctx) return;
+      society = ctx.society;
+      try {
+        const evs = await loadEventOptions($("event"), society);
+        await loadEventOptions($("imp-event"), society);
+        if (!evs.length) show(formMsg, "Tip: add your event on the Desk first, so drafts can mention it.", "warn");
+      } catch (err) { show(formMsg, friendlyError(err)); }
+      load();
+    })();
+  </script>
+</body>
+</html>

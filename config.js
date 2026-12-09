@@ -4,6 +4,19 @@ window.APP_CONFIG = {
   SUPABASE_URL: "https://dnaxphjuutotlwihtvhc.supabase.co",
   SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRuYXhwaGp1dXRvdGx3aWh0dmhjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3NDUzOTcsImV4cCI6MjExMjMyMTM5N30.r5mi7AxYYy2xnl7cSYBi6oMHiNURIzHXoJmqX84uOHc",
 
-  // Shown on the landing page. Set the real price once cost per run is measured (A11).
+  // Shown on the landing page and the Plan page. Set the real price once cost per run is measured (A11).
   PRO_PRICE_LABEL: "Rs ___ / month",
+
+  // n8n webhook addresses (course n8n). These only answer once the workflow is
+  // published in n8n; until then the site shows a friendly "try again" message
+  // and logs the failure (A9). Empty a line to switch that feature off.
+  // What each webhook receives and must return: README.md, "Webhook contract".
+  N8N: {
+    draft_outreach: "https://n8n.devplusops.com/webhook/sponsorship-desk/draft-outreach",   // workflow 1: write a draft for one lead
+    index_deck:     "https://n8n.devplusops.com/webhook/sponsorship-desk/index-deck",   // workflow 2: index an uploaded file
+    classify_reply: "https://n8n.devplusops.com/webhook/sponsorship-desk/classify-reply",   // workflow 3: label a pasted sponsor reply
+    setup_society:  "https://n8n.devplusops.com/webhook/sponsorship-desk/setup-society",   // workflow 5: profile + style note from set-up answers
+    ask_deck:       "https://n8n.devplusops.com/webhook/sponsorship-desk/ask-deck",   // answer a question from the society's documents
+    send_email:     "https://n8n.devplusops.com/webhook/sponsorship-desk/send-email",   // workflow 7: send one approved email from the shared desk Gmail
+  },
 };

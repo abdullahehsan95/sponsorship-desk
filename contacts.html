@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contacts · Sponsorship Desk</title>
+  <meta name="theme-color" content="#07080d">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="shell" class="top"></header>
+
+  <main class="wrap">
+    <div id="loading" class="loading">Loading…</div>
+    <div id="msg" class="notice" hidden></div>
+    <div id="page" hidden>
+      <div class="page-head">
+        <h1>Contacts</h1>
+        <p>Everyone your society can reach at its sponsors, with their emails and numbers. People come from your leads, your spreadsheet imports and sponsors' replies. The main contact is who drafts are written to.</p>
+      </div>
+
+      <div class="stats" id="stats"></div>
+
+      <div class="two-col mt">
+        <section>
+          <div class="section-title" style="margin-top:0">
+            <input id="search" type="search" placeholder="Search names, companies, emails or numbers" aria-label="Search contacts">
+          </div>
+          <div class="section-title" style="margin-top:0">
+            <div class="filters" id="filters" role="group" aria-label="Filter contacts" style="margin:0"></div>
+            <button class="linklike" id="export" type="button">Download as CSV</button>
+          </div>
+          <div class="stack" id="list"></div>
+        </section>
+
+        <section class="card">
+          <h2>Add a person</h2>
+          <p class="meta">For example a colleague a sponsor mentioned, or a second number for the same company.</p>
+          <div id="add-msg" class="notice" hidden></div>
+          <form id="add-form" novalidate>
+            <div class="field">
+              <label for="c-lead">Company</label>
+              <select id="c-lead" required></select>
+            </div>
+            <div class="row2">
+              <div class="field"><label for="c-name">Name</label><input id="c-name" maxlength="120" autocomplete="off"></div>
+              <div class="field"><label for="c-desig">Designation <span class="hint">(optional)</span></label><input id="c-desig" maxlength="120" placeholder="e.g. Brand Manager"></div>
+            </div>
+            <div class="field"><label for="c-phone">Phone or WhatsApp</label><input id="c-phone" type="tel" inputmode="tel" maxlength="40" placeholder="e.g. 0300 1234567"></div>
+            <div class="field"><label for="c-email">Email</label><input id="c-email" type="email" inputmode="email" maxlength="200" placeholder="name@company.com"></div>
+            <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="c-main" style="width:auto"> Make this the main contact (drafts go to them)</label>
+            <div class="btn-row"><button class="btn" id="c-save" type="submit">Save contact</button></div>
+          </form>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="lib.js"></script>
+  <script src="import.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    let ctx, society, leads = [], people = [], filter = "all";
+    const FILTERS = [["all", "Everyone"], ["whatsapp", "On WhatsApp"], ["email", "Has email"], ["missing", "Missing a number or email"]];
+    const SOURCE = { manual: "added by hand", import: "from a spreadsheet", reply: "from a reply", whatsapp: "from a WhatsApp reply", inbox: "from the desk inbox" };
+
+    async function load() {
+      const sid = society.id;
+      const [l, c] = await Promise.all([
+        sb.from("leads").select("id, company, contact_name, contact_designation, contact_email, contact_phone, source, status, created_at").eq("society_id", sid).order("company").limit(2000),
+        sb.from("lead_contacts").select("id, lead_id, name, designation, email, phone, source, created_at").eq("society_id", sid).order("created_at").limit(5000),
+      ]);
+      if (l.error || c.error) return showRetry($("msg"), friendlyError(l.error || c.error), load);
+      leads = l.data;
+      const byId = Object.fromEntries(leads.map(x => [x.id, x]));
+      people = [
+        ...leads.filter(x => x.contact_name || x.contact_email || x.contact_phone).map(x => ({
+          key: "lead-" + x.id, lead_id: x.id, company: x.company, status: x.status, main: true, contact_id: null,
+          name: x.contact_name, designation: x.contact_designation, email: x.contact_email, phone: x.contact_phone, source: x.source || "manual" })),
+        ...c.data.filter(x => byId[x.lead_id]).map(x => ({
+          key: "c-" + x.id, lead_id: x.lead_id, company: byId[x.lead_id].company, status: byId[x.lead_id].status, main: false, contact_id: x.id,
+          name: x.name, designation: x.designation, email: x.email, phone: x.phone, source: x.source })),
+      ].sort((a, b) => a.company.localeCompare(b.company) || (b.main - a.main));
+      $("c-lead").innerHTML = '<option value="">Choose a company</option>' + leads.map(x => `<option value="${x.id}">${escapeHtml(x.company)}</option>`).join("");
+      render();
+    }
+
+    function matches(p) {
+      if (filter === "whatsapp" && !isMobile(p.phone)) return false;
+      if (filter === "email" && !p.email) return false;
+      if (filter === "missing" && p.phone && p.email) return false;
+      const q = $("search").value.trim().toLowerCase();
+      return !q || [p.company, p.name, p.designation, p.email, p.phone, String(p.phone || "").replace(/\D/g, "")].join(" ").toLowerCase().includes(q);
+    }
+
+    function render() {
+      const wa = people.filter(p => isMobile(p.phone)).length, em = people.filter(p => p.email).length;
+      const companies = new Set(people.map(p => p.lead_id)).size;
+      const noContact = leads.length - leads.filter(x => people.some(p => p.lead_id === x.id && (p.phone || p.email))).length;
+      $("stats").innerHTML = [[people.length, "people"], [companies, "companies"], [wa, "on WhatsApp"], [em, "with email"], [noContact, "companies with no number or email"]]
+        .map(([n, t]) => `<div class="stat"><b>${n}</b><span>${t}</span></div>`).join("");
+      const count = f => people.filter(p => { const o = filter; filter = f; const r = matches(p); filter = o; return r; }).length;
+      $("filters").innerHTML = FILTERS.map(([f, t]) => `<button type="button" data-f="${f}" aria-pressed="${f === filter}">${t} (${count(f)})</button>`).join("");
+      const rows = people.filter(matches);
+      if (!people.length) {
+        $("list").innerHTML = `<div class="empty">No contacts yet. <a href="leads.html">Add companies or import your sponsor spreadsheet</a>, and the people in it show up here.</div>`;
+        return;
+      }
+      $("list").innerHTML = rows.length ? rows.map(card).join("") : `<div class="empty">No one matches. Try another search or filter.</div>`;
+    }
+
+    function card(p) {
+      const name = p.name || "No name yet";
+      const phone = p.phone ? `<a href="tel:${escapeHtml(String(p.phone).replace(/[^\d+]/g, ""))}">${escapeHtml(p.phone)}</a>` +
+        (isMobile(p.phone) ? ` · <a href="${waLink(p.phone, "")}" target="_blank" rel="noopener">WhatsApp</a>` : "") : '<span class="muted">no number</span>';
+      const email = p.email ? `<a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : '<span class="muted">no email</span>';
+      const canDelete = !p.main && society.role === "president";
+      return `<div class="item" id="${p.key}">
+        <div class="item-head">
+          <div><strong>${escapeHtml(name)}</strong>${p.designation ? ` <span class="meta">· ${escapeHtml(p.designation)}</span>` : ""}
+            <div class="meta">${escapeHtml(p.company)} · ${SOURCE[p.source] || "added by hand"}</div></div>
+          ${p.main ? '<span class="pill ok">Main contact</span>' : ""}
+        </div>
+        <div style="margin-top:6px;word-break:break-word">${phone}<br>${email}</div>
+        <div class="btn-row">
+          ${p.main ? `<a class="btn small ghost" href="leads.html?lead=${p.lead_id}#lead-${p.lead_id}">Draft a message</a>` : `<button class="btn small ghost" data-act="main" data-key="${p.key}">Make main contact</button>`}
+          ${canDelete ? `<button class="linklike" data-act="delete" data-key="${p.key}">Remove</button>` : ""}
+        </div>
+        <div class="notice" hidden></div>
+      </div>`;
+    }
+
+    // The lead row holds the main contact; extra people live in lead_contacts.
+    // Making someone main swaps them: the old main contact (if it had a number or email) moves to lead_contacts.
+    async function makeMain(p) {
+      const lead = leads.find(x => x.id === p.lead_id);
+      const box = $(p.key).querySelector(".notice");
+      if (lead.contact_phone || lead.contact_email) {
+        const { error } = await sb.from("lead_contacts").insert({ society_id: society.id, lead_id: lead.id, name: lead.contact_name, designation: lead.contact_designation,
+          email: lead.contact_email, phone: lead.contact_phone, source: "manual" });
+        if (error) return show(box, friendlyError(error));
+      }
+      const { error } = await sb.from("leads").update({ contact_name: p.name, contact_designation: p.designation, contact_email: p.email, contact_phone: p.phone }).eq("id", lead.id);
+      if (error) return show(box, friendlyError(error));
+      await sb.from("lead_contacts").delete().eq("id", p.contact_id);   // only the president may delete; otherwise the copy stays, which is harmless
+      await load();
+      show($("msg"), `${p.name || "This person"} is now the main contact for ${lead.company}. New drafts are written to them.`, "ok");
+    }
+
+    $("filters").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) { filter = b.dataset.f; render(); } });
+    $("search").addEventListener("input", render);
+    $("list").addEventListener("click", async e => {
+      const b = e.target.closest("[data-act]"); if (!b) return;
+      const p = people.find(x => x.key === b.dataset.key);
+      if (b.dataset.act === "main") { setBusy(b, true, "Saving…"); await makeMain(p); }
+      if (b.dataset.act === "delete" && confirm(`Remove ${p.name || "this contact"} from ${p.company}?`)) {
+        const { error } = await sb.from("lead_contacts").delete().eq("id", p.contact_id);
+        if (error) return show($(p.key).querySelector(".notice"), friendlyError(error));
+        await load();
+      }
+    });
+    $("export").addEventListener("click", () => {
+      const csv = toCsv([["Company", "Name", "Designation", "Phone", "On WhatsApp", "Email", "Main contact", "Where from"],
+        ...people.filter(matches).map(p => [p.company, p.name, p.designation, localPhone(p.phone), isMobile(p.phone) ? "yes" : "", p.email, p.main ? "yes" : "", SOURCE[p.source] || ""])]);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" }));
+      a.download = `${society.name.replace(/[^\w]+/g, "-")}-contacts.csv`; document.body.appendChild(a); a.click(); a.remove();
+    });
+
+    $("add-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const box = $("add-msg"); box.hidden = true;
+      const lead = leads.find(x => x.id === $("c-lead").value);
+      const name = $("c-name").value.trim() || null, designation = $("c-desig").value.trim() || null;
+      const phone = normalisePhone($("c-phone").value), email = $("c-email").value.trim().toLowerCase() || null;
+      if (!lead) return show(box, "Choose the company this person works at.");
+      if (!phone && !email) return show(box, "Add a phone number or an email, so you can reach them.");
+      if (email && !EMAIL_RE.test(email)) return show(box, "That email doesn't look right. Check for typos.");
+      setBusy($("c-save"), true, "Saving…");
+      const asMain = $("c-main").checked || !(lead.contact_phone || lead.contact_email || lead.contact_name);
+      let error;
+      if (asMain) {
+        if (lead.contact_phone || lead.contact_email) ({ error } = await sb.from("lead_contacts").insert({ society_id: society.id, lead_id: lead.id,
+          name: lead.contact_name, designation: lead.contact_designation, email: lead.contact_email, phone: lead.contact_phone, source: "manual" }));
+        if (!error) ({ error } = await sb.from("leads").update({ contact_name: name, contact_designation: designation, contact_email: email, contact_phone: phone }).eq("id", lead.id));
+      } else {
+        ({ error } = await sb.from("lead_contacts").insert({ society_id: society.id, lead_id: lead.id, name, designation, email, phone, source: "manual" }));
+      }
+      setBusy($("c-save"), false);
+      if (error) return show(box, friendlyError(error));
+      $("add-form").reset();
+      show(box, `Saved to ${lead.company}${asMain ? " as the main contact" : ""}.`, "ok");
+      load();
+    });
+
+    (async () => {
+      ctx = await boot();
+      if (!ctx) return;
+      society = ctx.society;
+      load();
+    })();
+  </script>
+</body>
+</html>

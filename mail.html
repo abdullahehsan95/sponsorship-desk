@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mail record · Sponsorship Desk</title>
+  <meta name="theme-color" content="#07080d">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header id="shell" class="top"></header>
+
+  <main class="wrap">
+    <div id="loading" class="loading">Loading…</div>
+    <div id="msg" class="notice" hidden></div>
+    <div id="page" hidden>
+      <div class="page-head">
+        <h1>Mail record</h1>
+        <p>Every email and WhatsApp message your society has sent, and every reply, by company. Replies to emails sent from the desk appear here on their own.</p>
+      </div>
+      <div class="section-title" style="margin-top:0">
+        <input id="search" type="search" placeholder="Search companies, people or text" aria-label="Search the mail record" style="max-width:420px">
+        <span class="meta"><span id="totals"></span> <button class="linklike" id="export" type="button" hidden>Download as CSV</button></span>
+      </div>
+      <div class="filters" id="filters" role="group" aria-label="Filter conversations"></div>
+      <div class="stack" id="list" style="margin-bottom:40px"></div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="lib.js"></script>
+  <script src="import.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    let society, threads = [], filter = "all";
+    const FILTERS = [["all", "All"], ["waiting", "Waiting for a reply"], ["replied", "Replied"], ["needs_human", "Needs a human"]];
+
+    async function load() {
+      const sid = society.id;
+      const leadCols = "leads(id, company, contact_name, contact_email, contact_phone, status)";
+      const [d, r] = await Promise.all([
+        selectWithFallback("drafts", `id, lead_id, subject, body, sent_at, sent_to, sent_via, channel, to_name, to_phone, to_email, ${leadCols}`, `id, lead_id, subject, body, sent_at, ${leadCols}`,
+          q => q.eq("society_id", sid).eq("status", "sent").order("sent_at", { ascending: false }).limit(1000)),
+        selectWithFallback("replies", `id, lead_id, raw_text, label, amount, confidence, flagged, created_at, source, from_name, from_email, subject, ${leadCols}`, `id, lead_id, raw_text, label, amount, confidence, flagged, created_at, ${leadCols}`,
+          q => q.eq("society_id", sid).order("created_at", { ascending: false }).limit(1000)),
+      ]);
+      if (d.error || r.error) return showRetry($("msg"), friendlyError(d.error || r.error), load);
+
+      const byLead = {};
+      const thread = (lead, id) => byLead[id] = byLead[id] || { lead: lead || { company: "Deleted company" }, id, events: [] };
+      d.data.forEach(x => thread(x.leads, x.lead_id).events.push({
+        kind: "sent", at: x.sent_at, whatsapp: isWhatsApp(x), subject: x.subject, text: x.body,
+        toName: x.to_name || (x.leads && x.leads.contact_name) || "",
+        to: x.sent_to || x.to_phone || x.to_email || (isWhatsApp(x) ? (x.leads && x.leads.contact_phone) : (x.leads && x.leads.contact_email)) || "",
+        via: x.sent_via === "desk" ? "sent from the desk" : isWhatsApp(x) ? "sent on WhatsApp" : "sent from your own email" }));
+      r.data.forEach(x => thread(x.leads, x.lead_id).events.push({
+        kind: "reply", at: x.created_at, text: x.raw_text, label: x.label, amount: x.amount, flagged: x.flagged,
+        subject: x.subject || null, from: [x.from_name, x.from_email && `<${x.from_email}>`].filter(Boolean).join(" "),
+        via: x.source === "inbox" ? "read from the desk inbox" : "pasted in" }));
+      threads = Object.values(byLead).map(t => {
+        t.events.sort((a, b) => new Date(a.at) - new Date(b.at));
+        const last = t.events[t.events.length - 1];
+        const lastReply = [...t.events].reverse().find(e => e.kind === "reply");
+        t.last = last.at;
+        t.sent = t.events.filter(e => e.kind === "sent").length;
+        t.replies = t.events.filter(e => e.kind === "reply").length;
+        t.label = lastReply ? lastReply.label : null;
+        t.waiting = last.kind === "sent";
+        return t;
+      }).sort((a, b) => new Date(b.last) - new Date(a.last));
+      render();
+    }
+
+    const matches = (t, q) => !q || [t.lead.company, t.lead.contact_name, t.lead.contact_email, ...t.events.map(e => e.text + " " + (e.subject || ""))].join(" ").toLowerCase().includes(q);
+    const inFilter = t => filter === "all" || (filter === "waiting" && t.waiting) || (filter === "replied" && t.replies > 0) || (filter === "needs_human" && t.label === "needs_human");
+
+    function eventHtml(e) {
+      const head = e.kind === "sent"
+        ? `<strong>${e.whatsapp ? "WhatsApp" : "Email"} to ${escapeHtml([e.toName, e.to].filter(Boolean).join(" · ") || "the contact")}</strong><span class="meta">${escapeHtml(e.via)} · ${fmtDateTime(e.at)}</span>`
+        : `<strong>Reply${e.from ? " from " + escapeHtml(e.from) : ""}</strong><span>${e.flagged ? '<span class="pill warn">Flagged</span> ' : ""}<span class="pill ${e.label || ""}">${REPLY_LABEL[e.label] || "Not labelled"}</span></span>`;
+      const sub = e.kind === "reply" ? `<div class="meta">${escapeHtml(e.via)} · ${fmtDateTime(e.at)}${e.amount ? " · " + rs(e.amount) : ""}</div>` : "";
+      return `<div class="mail-event ${e.kind}">
+        <div class="item-head">${head}</div>${sub}
+        ${e.subject ? `<div class="meta"><strong>Subject:</strong> ${escapeHtml(e.subject)}</div>` : ""}
+        <div class="mail-text">${escapeHtml(e.text)}</div>
+      </div>`;
+    }
+
+    function render() {
+      const q = $("search").value.trim().toLowerCase();
+      const visible = threads.filter(t => matches(t, q));
+      $("filters").innerHTML = FILTERS.map(([k, label]) => {
+        const n = visible.filter(t => k === "all" || (k === "waiting" && t.waiting) || (k === "replied" && t.replies > 0) || (k === "needs_human" && t.label === "needs_human")).length;
+        return `<button type="button" data-f="${k}" aria-pressed="${k === filter}">${label} (${n})</button>`;
+      }).join("");
+      const sent = threads.reduce((n, t) => n + t.sent, 0), rep = threads.reduce((n, t) => n + t.replies, 0);
+      $("totals").textContent = threads.length ? `${sent} sent · ${rep} repl${rep === 1 ? "y" : "ies"} · ${threads.length} compan${threads.length === 1 ? "y" : "ies"}` : "";
+      $("export").hidden = !threads.length;
+      const rows = visible.filter(inFilter);
+      if (!threads.length) { $("list").innerHTML = '<p class="empty">Nothing sent yet. Approve a draft on the <a href="approvals.html">Approvals</a> page and send it; it shows up here with every reply.</p>'; return; }
+      if (!rows.length) { $("list").innerHTML = '<p class="empty">No conversations match.</p>'; return; }
+      $("list").innerHTML = rows.map(t => `<details class="item mail-thread">
+        <summary>
+          <div class="item-head"><strong>${escapeHtml(t.lead.company)}</strong>
+            <span>${t.waiting ? '<span class="pill pending">Waiting for reply</span> ' : ""}${t.label ? `<span class="pill ${t.label}">${REPLY_LABEL[t.label]}</span>` : ""}</span></div>
+          <div class="meta">${escapeHtml(t.lead.contact_name || "")}${t.lead.contact_name ? " · " : ""}${t.sent} sent · ${t.replies} repl${t.replies === 1 ? "y" : "ies"} · last ${fmtDateTime(t.last)}</div>
+        </summary>
+        <div class="stack mt">${t.events.map(eventHtml).join("")}</div>
+        ${t.id ? `<div class="btn-row"><a class="btn small ghost" href="reply.html?lead=${t.id}">Paste a reply</a></div>` : ""}
+      </details>`).join("");
+    }
+
+    function exportCsv() {
+      const rows = [["Company", "Type", "Channel", "When", "To", "How", "Label", "Amount (Rs)", "Subject", "Text"]];
+      threads.forEach(t => t.events.forEach(e => rows.push([t.lead.company, e.kind === "sent" ? "Sent" : "Reply",
+        e.kind === "sent" ? (e.whatsapp ? "WhatsApp" : "Email") : "", e.at, e.to || "", e.via, e.label ? REPLY_LABEL[e.label] : "", e.amount || "", e.subject || "", e.text])));
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(["﻿" + toCsv(rows)], { type: "text/csv;charset=utf-8" }));
+      a.download = `${society.name.replace(/[^\w-]+/g, "-")}-mail-record.csv`;
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    $("filters").addEventListener("click", e => { if (e.target.dataset.f) { filter = e.target.dataset.f; render(); } });
+    $("search").addEventListener("input", render);
+    $("export").addEventListener("click", exportCsv);
+
+    (async () => {
+      const ctx = await boot();
+      if (!ctx) return;
+      society = ctx.society;
+      load();
+    })();
+  </script>
+</body>
+</html>
