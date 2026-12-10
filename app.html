@@ -181,7 +181,7 @@
     document.getElementById("events").addEventListener("click", async (e) => {
       const id = e.target.dataset && e.target.dataset.del;
       if (!id) return;
-      if (!confirm(`Delete "${e.target.dataset.name}"? Leads linked to it stay, without an event.`)) return;
+      if (!(await sdConfirm({ title: `Delete "${e.target.dataset.name}"?`, message: "Leads linked to it stay, without an event. This can't be undone.", confirmLabel: "Delete event", danger: true }))) return;
       const { error } = await sb.from("events").delete().eq("id", id);
       if (error) return show(eventMsg, friendlyError(error));
       show(eventMsg, "Event deleted.", "ok");

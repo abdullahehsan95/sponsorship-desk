@@ -80,9 +80,10 @@
       $("free-action").innerHTML = !pro ? '<span class="badge">Your plan</span>'
         : pres ? '<button class="btn ghost" id="down" type="button">Switch back to Free</button>' : "";
       if ($("up")) $("up").onclick = () => change("pro", $("up"));
-      if ($("down")) $("down").onclick = () => {
-        if (u.events_count > 1 || u.members_count > 3) {
-          if (!confirm("On Free you keep everything you have, but can't add events, drafts beyond 10 a month or people beyond 3. Switch back?")) return;
+      if ($("down")) $("down").onclick = async () => {
+        // Free limits (enforced in the database): 1 event, 10 AI drafts a month, a team of 2.
+        if (u.events_count > 1 || u.members_count > 2) {
+          if (!(await sdConfirm({ title: "Switch back to Free?", message: "You keep everything you have, but on Free you can't add more events (limit 1), more than 10 AI drafts a month, or people beyond a team of 2.", confirmLabel: "Switch to Free" }))) return;
         }
         change("free", $("down"));
       };

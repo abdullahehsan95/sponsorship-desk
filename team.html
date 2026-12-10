@@ -95,7 +95,7 @@
       $("copy-link").onclick = e => copyText(link, e.target);
       $("copy-code").onclick = e => copyText(society.join_code, e.target);
       $("new-code").onclick = async () => {
-        if (!confirm("Make a new join code? The current link and code will stop working.")) return;
+        if (!(await sdConfirm({ title: "Make a new join code?", message: "The current invite link and code stop working straight away. People already in the team stay.", confirmLabel: "Make new code", danger: true }))) return;
         const { data, error } = await sb.rpc("new_join_code", { sid: society.id });
         if (error) return show(msg, friendlyError(error));
         society.join_code = data; render();
@@ -117,13 +117,13 @@
       if (!b) return;
       const p = people.find(x => x.user_id === b.dataset.id);
       if (b.dataset.act === "president") {
-        if (!confirm(`Make ${p.email} the president? You'll become an approver, and only they will be able to manage the team and plan.`)) return;
+        if (!(await sdConfirm({ title: "Hand over the presidency?", message: `${p.email} becomes president. You become an approver, and only they can manage the team and the plan.`, confirmLabel: "Make president", danger: true }))) return;
         const { error } = await sb.rpc("transfer_presidency", { sid: society.id, uid: p.user_id });
         if (error) return show(msg, friendlyError(error));
         location.reload();
       }
       if (b.dataset.act === "remove") {
-        if (!confirm(`Remove ${p.email} from ${society.name}? They lose access straight away.`)) return;
+        if (!(await sdConfirm({ title: "Remove this person?", message: `${p.email} loses access to ${society.name} straight away.`, confirmLabel: "Remove", danger: true }))) return;
         const { error } = await sb.from("members").delete().eq("society_id", society.id).eq("user_id", p.user_id);
         if (error) return show(msg, friendlyError(error));
         show(msg, "Removed.", "ok"); load(); refreshUsage(society);
@@ -131,7 +131,7 @@
     });
 
     $("leave").addEventListener("click", async () => {
-      if (!confirm(`Leave ${society.name}? You'll need a new join code to come back.`)) return;
+      if (!(await sdConfirm({ title: `Leave ${society.name}?`, message: "You lose access straight away and need a join code to come back.", confirmLabel: "Leave society", danger: true }))) return;
       const { error } = await sb.from("members").delete().eq("society_id", society.id).eq("user_id", ctx.user.id);
       if (error) return show(msg, friendlyError(error));
       location.href = "app.html";

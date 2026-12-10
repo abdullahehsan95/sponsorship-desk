@@ -431,3 +431,83 @@ function indexFile(society, row) {
     file_id: row.id, storage_path: row.storage_path, file_name: row.file_name, kind: row.kind,
   }, society, { timeoutMs: 180000 });
 }
+
+// ---------------------------------------------------------------------
+// In-site dialog and toast (P0-2, 10 Dec). Replace the browser's confirm() and alert(), which block the
+// page, look broken on phones and can't be styled. All text is set with textContent, never as HTML.
+// ---------------------------------------------------------------------
+
+// sdConfirm({ title, message, confirmLabel, cancelLabel, danger }) -> Promise<boolean>
+// Esc, the Cancel button and a click outside all mean "no". Focus stays inside while it is open and goes
+// back to where it was afterwards. For a destructive action (danger: true) focus starts on Cancel.
+let sdOpenDialog = null;
+function sdConfirm({ title = "Are you sure?", message = "", confirmLabel = "Yes", cancelLabel = "Cancel", danger = false } = {}) {
+  if (sdOpenDialog) sdOpenDialog(false);           // only one dialog at a time
+  return new Promise(resolve => {
+    const before = document.activeElement;
+    const back = document.createElement("div");
+    back.className = "sd-modal-back";
+    const box = document.createElement("div");
+    box.className = "sd-modal";
+    box.setAttribute("role", "alertdialog");
+    box.setAttribute("aria-modal", "true");
+    const id = "sdm-" + Date.now();
+    const h = document.createElement("h2"); h.id = id + "-t"; h.textContent = title;
+    const p = document.createElement("p"); p.id = id + "-m"; p.textContent = message;
+    box.setAttribute("aria-labelledby", h.id);
+    if (message) box.setAttribute("aria-describedby", p.id);
+    const row = document.createElement("div"); row.className = "btn-row";
+    const yes = document.createElement("button"); yes.type = "button"; yes.className = "btn" + (danger ? " danger-solid" : ""); yes.textContent = confirmLabel; yes.dataset.sd = "yes";
+    const no = document.createElement("button"); no.type = "button"; no.className = "btn ghost"; no.textContent = cancelLabel; no.dataset.sd = "no";
+    row.append(yes, no);
+    box.append(h);
+    if (message) box.append(p);
+    box.append(row);
+    back.append(box);
+    document.body.append(back);
+    document.body.classList.add("sd-modal-open");
+    const done = answer => {
+      if (sdOpenDialog !== done) return;
+      sdOpenDialog = null;
+      document.removeEventListener("keydown", onKey, true);
+      back.remove();
+      document.body.classList.remove("sd-modal-open");
+      if (before && before.focus && document.contains(before)) before.focus();
+      resolve(answer);
+    };
+    const onKey = e => {
+      if (e.key === "Escape") { e.preventDefault(); done(false); }
+      if (e.key === "Tab") {                       // keep focus on the two buttons
+        e.preventDefault();
+        (document.activeElement === yes ? no : yes).focus();
+      }
+    };
+    yes.onclick = () => done(true);
+    no.onclick = () => done(false);
+    back.addEventListener("click", e => { if (e.target === back) done(false); });
+    document.addEventListener("keydown", onKey, true);
+    sdOpenDialog = done;
+    (danger ? no : yes).focus();
+  });
+}
+
+// sdToast(text, kind = "ok" | "warn" | "error", { timeout }) : a short note at the bottom of the screen
+// that doesn't block anything. Screen readers announce it.
+function sdToast(text, kind = "ok", { timeout = kind === "error" ? 9000 : 6000 } = {}) {
+  let wrap = document.getElementById("sd-toasts");
+  if (!wrap) {
+    wrap = document.createElement("div");
+    wrap.id = "sd-toasts"; wrap.className = "sd-toasts";
+    wrap.setAttribute("role", "status"); wrap.setAttribute("aria-live", "polite");
+    document.body.append(wrap);
+  }
+  const t = document.createElement("div");
+  t.className = "sd-toast notice " + kind;
+  const span = document.createElement("span"); span.textContent = text;
+  const x = document.createElement("button"); x.type = "button"; x.className = "sd-toast-x"; x.setAttribute("aria-label", "Dismiss"); x.textContent = "×";
+  x.onclick = () => t.remove();
+  t.append(span, x);
+  wrap.append(t);
+  if (timeout) setTimeout(() => t.remove(), timeout);
+  return t;
+}

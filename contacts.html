@@ -156,7 +156,7 @@
       const b = e.target.closest("[data-act]"); if (!b) return;
       const p = people.find(x => x.key === b.dataset.key);
       if (b.dataset.act === "main") { setBusy(b, true, "Saving…"); await makeMain(p); }
-      if (b.dataset.act === "delete" && confirm(`Remove ${p.name || "this contact"} from ${p.company}?`)) {
+      if (b.dataset.act === "delete" && await sdConfirm({ title: "Remove this contact?", message: `${p.name || "This contact"} will be removed from ${p.company}. The company and its other contacts stay.`, confirmLabel: "Remove contact", danger: true })) {
         const { error } = await sb.from("lead_contacts").delete().eq("id", p.contact_id);
         if (error) return show($(p.key).querySelector(".notice"), friendlyError(error));
         await load();

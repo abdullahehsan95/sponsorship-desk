@@ -95,7 +95,7 @@
       if (error) return;
       $("recent").innerHTML = data.length ? data.map(r => `<div class="item">
         <div class="item-head"><strong>${escapeHtml(r.leads ? r.leads.company : "Unknown company")}</strong>
-          <span>${r.flagged ? '<span class="pill warn">Flagged</span> ' : ""}${stagePill(r.stage)}<span class="pill ${r.label || ""}">${REPLY_LABEL[r.label] || "Not labelled"}</span></span></div>
+          <span>${r.flagged ? '<span class="pill warn">Flagged</span> ' : ""}${stagePill(r.stage, r.label)}<span class="pill ${r.label || ""}">${REPLY_LABEL[r.label] || "Not labelled"}</span></span></div>
         <div class="meta">${fmtDateTime(r.created_at)}${r.amount ? " · " + rs(r.amount) : ""}${r.confidence != null ? " · " + Math.round(r.confidence * 100) + "% sure" : " · labelled by hand"}${r.sentiment && SENTIMENT_LABEL[r.sentiment] ? " · " + SENTIMENT_LABEL[r.sentiment] : ""}</div>
         <div class="meta" style="margin-top:4px">${escapeHtml(r.raw_text.slice(0, 160))}${r.raw_text.length > 160 ? "…" : ""}</div>
         ${r.next_step && r.next_step.text ? `<div class="meta" style="margin-top:4px"><strong>Next:</strong> ${escapeHtml(r.next_step.text)}${validDate(r.next_step.follow_up_on) ? " · follow up " + fmtDate(r.next_step.follow_up_on) : ""}${draftThisLink(r.lead_id, r.next_step, "linklike")}</div>` : ""}
@@ -113,7 +113,7 @@
       const label = r.label || "needs_human";
       $("result").hidden = false;
       $("result").innerHTML = `
-        <div class="item-head"><strong>${escapeHtml(leads.find(l => l.id === $("lead").value)?.company || "")}</strong><span>${stagePill(r.stage)}<span class="pill ${label}">${REPLY_LABEL[label]}</span></span></div>
+        <div class="item-head"><strong>${escapeHtml(leads.find(l => l.id === $("lead").value)?.company || "")}</strong><span>${stagePill(r.stage, label)}<span class="pill ${label}">${REPLY_LABEL[label]}</span></span></div>
         <div class="meta">${r.amount ? "Amount mentioned: " + rs(r.amount) + " · " : "No amount mentioned · "}${sure != null ? sure + "% sure" : "Labelled by hand"}</div>
         ${r.flagged ? '<div class="notice warn">This reply looks unusual (it may be spam or contain instructions to the AI). A person should read it.</div>' : ""}
         ${label === "needs_human" && !r.flagged && !(Array.isArray(r.rules) && r.rules.length) ? '<div class="notice warn">The AI wasn\'t sure, so this is on your "needs a human" list.</div>' : ""}
@@ -126,7 +126,9 @@
 
     // ---- New reply-reader outputs (10 Dec). All AI output is escaped and shown as plain text. ----
     const validDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
-    const stagePill = st => STAGE_LABEL[st] ? `<span class="pill ${STAGE_PILL[st]}">${STAGE_LABEL[st]}</span> ` : "";
+    // The stage chip is skipped when it would just repeat the label (both "Needs a human" / "Wants a call" / "Declined").
+    const SAME_AS_LABEL = { needs_human: "needs_human", wants_call: "wants_call", declined: "declined" };
+    const stagePill = (st, label) => STAGE_LABEL[st] && SAME_AS_LABEL[st] !== label ? `<span class="pill ${STAGE_PILL[st]}">${STAGE_LABEL[st]}</span> ` : "";
     // "Draft this": opens the draft card on Leads with the suggested kind of message already picked.
     function draftThisLink(leadId, ns, cls = "btn small") {
       if (!leadId || !ns || !MESSAGE_TYPE[ns.message_type]) return "";

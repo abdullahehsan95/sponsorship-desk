@@ -294,10 +294,17 @@
       if (b.dataset.act === "write") writeMyself(id);
       if (b.dataset.act === "delete") {
         const lead = leads.find(x => x.id === id);
-        if (!confirm(`Delete ${lead.company}? Its drafts and replies are deleted too.`)) return;
-        const { error } = await sb.from("leads").delete().eq("id", id);
-        if (error) return show(msg, friendlyError(error));
-        load();
+        const n = (draftsByLead[id] || []).length;
+        if (!(await sdConfirm({ title: `Delete ${lead.company}?`, message: `This also deletes its ${n ? n + " draft" + (n > 1 ? "s" : "") + " and any " : ""}replies and contacts. This can't be undone.`, confirmLabel: "Delete company", danger: true }))) return;
+        const del = async () => {
+          setBusy(b, true, "Deleting…");
+          const { error } = await sb.from("leads").delete().eq("id", id);
+          setBusy(b, false);
+          if (error) return showRetry(msg, friendlyError(error), del);
+          sdToast(`${lead.company} deleted.`);
+          load();
+        };
+        del();
       }
     });
     $("search").addEventListener("input", render);
@@ -314,7 +321,7 @@
       const email = $("email").value.trim();
       if (company.length < 2) return show(formMsg, "Enter the company's name.");
       if (!emailOk(email)) return show(formMsg, "That email address doesn't look right.");
-      if (leads.some(x => x.company.toLowerCase() === company.toLowerCase()) && !confirm(`${company} is already in your leads. Add it again?`)) return;
+      if (leads.some(x => x.company.toLowerCase() === company.toLowerCase()) && !(await sdConfirm({ title: `${company} is already in your leads`, message: "Add it again as a second entry?", confirmLabel: "Add again" }))) return;
       const b = $("add"); setBusy(b, true, "Adding…");
       const { error } = await sb.from("leads").insert({
         society_id: society.id, company, contact_name: $("contact").value.trim() || null,

@@ -168,11 +168,11 @@
         if (action === "approve") {
           if (changed) await update({ subject: wa ? null : subject, body });
           await update({ status: "approved" });
-          if (wa && !d.to_phone && (!d.leads || !d.leads.contact_phone)) alert("Approved. There's no WhatsApp number for this contact, so WhatsApp will ask you to pick the chat.");
-          if (!wa && (!d.leads || !d.leads.contact_email)) alert("Approved. Add the contact's email on the Leads page before sending.");
+          if (wa && !d.to_phone && (!d.leads || !d.leads.contact_phone)) sdToast("Approved. There's no WhatsApp number for this contact, so WhatsApp will ask you to pick the chat.", "warn");
+          else if (!wa && (!d.leads || !d.leads.contact_email)) sdToast("Approved. Add the contact's email on the Leads page before sending.", "warn");
         }
         if (action === "reject") {
-          if (!confirm("Reject this draft? You can reopen it later.")) { setBusy(button, false); return; }
+          if (!(await sdConfirm({ title: "Reject this draft?", message: `The draft for ${(d.leads || {}).company || "this company"} moves to Rejected. You can reopen it later.`, confirmLabel: "Reject draft", danger: true }))) { setBusy(button, false); return; }
           await update({ status: "rejected" });
         }
         if (action === "reopen") await update({ status: "pending" });
@@ -180,13 +180,13 @@
         if (action === "copy") { await copyText(wa ? body : `Subject: ${subject}\n\n${body}`, button); setBusy(button, false); return; }
         if (action === "mark") {
           if (changed) { setBusy(button, false); return show(box, `You've changed this ${wa ? "message" : "email"}. Save it first; it will need approval again.`); }
-          if (!confirm(wa ? "Mark this message as sent? Do this after you've sent it on WhatsApp." : "Mark this email as sent? Do this after you've sent it from your email app.")) { setBusy(button, false); return; }
+          if (!(await sdConfirm({ title: wa ? "Mark this message as sent?" : "Mark this email as sent?", message: wa ? "Do this after you've sent it on WhatsApp. The company moves to Contacted." : "Do this after you've sent it from your email app. The company moves to Contacted.", confirmLabel: "Mark as sent" }))) { setBusy(button, false); return; }
           await markSent(d);
         }
         if (action === "send") {
           if (changed) { setBusy(button, false); return show(box, "You've changed this email. Save it first; it will need approval again."); }
           if (!d.leads || !d.leads.contact_email) { setBusy(button, false); return show(box, "This lead has no email address. Add one on the Leads page."); }
-          if (!confirm(`Send this email to ${d.leads.contact_email}?`)) { setBusy(button, false); return; }
+          if (!(await sdConfirm({ title: "Send this email?", message: `It goes from the shared desk Gmail to ${d.leads.contact_email}. If test mode is on, it goes to the desk inbox instead.`, confirmLabel: "Send email" }))) { setBusy(button, false); return; }
           const out = await callWorkflow("send_email", { draft_id: id }, society);
           // n8n marks the draft sent and the lead contacted.
           await load(); tab = "sent"; render();
@@ -209,7 +209,9 @@
         }
       } catch (err) {
         setBusy(button, false);
-        if (action === "send") showRetry(box, friendlyError(err), () => act(id, action, button));
+        // Approve, reject, reopen, save and mark-as-sent are safe to repeat; send re-checks "approved" in n8n,
+        // so a retry can't send twice.
+        if (["send", "approve", "reject", "reopen", "save", "mark"].includes(action)) showRetry(box, friendlyError(err), () => act(id, action, button));
         else show(box, friendlyError(err));
       }
     }

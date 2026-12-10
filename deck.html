@@ -137,7 +137,7 @@
         window.open(data.signedUrl, "_blank", "noopener");
       }
       if (b.dataset.act === "delete") {
-        if (!confirm(`Delete "${row.file_name}"? The AI will stop using it.`)) return;
+        if (!(await sdConfirm({ title: "Delete this file?", message: `"${row.file_name}" is removed and the AI stops using it.`, confirmLabel: "Delete file", danger: true }))) return;
         await sb.from("doc_chunks").delete().eq("society_id", society.id).eq("metadata->>file_id", row.id);
         await sb.storage.from("society-files").remove([row.storage_path]);
         const { error } = await sb.from("uploaded_files").delete().eq("id", row.id);
@@ -219,7 +219,7 @@
     $("pk-list").addEventListener("click", async e => {
       const id = e.target.dataset.del; if (!id) return;
       const pk = pkgs.find(x => x.id === id);
-      if (!confirm(`Remove the ${pk.name} package?`)) return;
+      if (!(await sdConfirm({ title: `Remove the ${pk.name} package?`, message: "Drafts already written keep their text. New drafts won't offer it.", confirmLabel: "Remove package", danger: true }))) return;
       const { error } = await sb.from("packages").delete().eq("id", id);
       if (error) return show($("pk-msg"), friendlyError(error));
       loadPackages();
