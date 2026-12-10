@@ -6,6 +6,9 @@
   <title>Team · Sponsorship Desk</title>
   <meta name="theme-color" content="#07080d">
   <script src="theme.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -23,7 +26,7 @@
       <div class="two-col">
         <section>
           <div class="section-title" style="margin-top:0"><h2>People</h2><span class="meta" id="count"></span></div>
-          <div class="stack" id="people"></div>
+          <div class="stack" id="people"><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div></div>
           <div class="mt" id="leave-wrap" hidden><button class="btn danger small" id="leave" type="button">Leave this society</button></div>
         </section>
 
@@ -98,7 +101,7 @@
         if (!(await sdConfirm({ title: "Make a new join code?", message: "The current invite link and code stop working straight away. People already in the team stay.", confirmLabel: "Make new code", danger: true }))) return;
         const { data, error } = await sb.rpc("new_join_code", { sid: society.id });
         if (error) return show(msg, friendlyError(error));
-        society.join_code = data; render();
+        society.join_code = data; sdCacheClear(); render();
         show(msg, "New code made. Share the new link with anyone still to join.", "ok");
       };
     }
@@ -108,6 +111,7 @@
       if (!uid) return;
       const { error } = await sb.rpc("set_member_role", { sid: society.id, uid, new_role: e.target.value });
       if (error) { show(msg, friendlyError(error)); return load(); }
+      sdCacheClear();
       show(msg, e.target.value === "approver" ? "Done. They can now approve and reject drafts." : "Done. They can no longer approve drafts.", "ok");
       load();
     });
@@ -120,13 +124,15 @@
         if (!(await sdConfirm({ title: "Hand over the presidency?", message: `${p.email} becomes president. You become an approver, and only they can manage the team and the plan.`, confirmLabel: "Make president", danger: true }))) return;
         const { error } = await sb.rpc("transfer_presidency", { sid: society.id, uid: p.user_id });
         if (error) return show(msg, friendlyError(error));
+        sdCacheClear();
         location.reload();
       }
       if (b.dataset.act === "remove") {
         if (!(await sdConfirm({ title: "Remove this person?", message: `${p.email} loses access to ${society.name} straight away.`, confirmLabel: "Remove", danger: true }))) return;
         const { error } = await sb.from("members").delete().eq("society_id", society.id).eq("user_id", p.user_id);
         if (error) return show(msg, friendlyError(error));
-        show(msg, "Removed.", "ok"); load(); refreshUsage(society);
+        sdCacheClear();
+        show(msg, "Removed.", "ok"); load(); refreshUsage(society).then(render);
       }
     });
 
@@ -134,6 +140,7 @@
       if (!(await sdConfirm({ title: `Leave ${society.name}?`, message: "You lose access straight away and need a join code to come back.", confirmLabel: "Leave society", danger: true }))) return;
       const { error } = await sb.from("members").delete().eq("society_id", society.id).eq("user_id", ctx.user.id);
       if (error) return show(msg, friendlyError(error));
+      sdCacheClear();
       location.href = "app.html";
     });
 
@@ -142,6 +149,8 @@
       if (!ctx) return;
       society = ctx.society;
       load();
+      // The "x of 3 on Free" count needs fresh usage; it no longer holds the page back.
+      ctx.usageReady.then(() => { if (people.length) render(); });
     })();
   </script>
 </body>

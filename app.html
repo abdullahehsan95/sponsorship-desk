@@ -6,6 +6,9 @@
   <title>Your desk · Sponsorship Desk</title>
   <meta name="theme-color" content="#07080d">
   <script src="theme.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -354,6 +357,7 @@
       const { error } = await sb.rpc("join_society", { code });
       setBusy(b, false);
       if (error) return show(nsMsg, friendlyError(error));
+      sdCacheClear();
       location.reload();
     });
     document.getElementById("create-form").addEventListener("submit", async (e) => {

@@ -6,6 +6,9 @@
   <title>Set up your society · Sponsorship Desk</title>
   <meta name="theme-color" content="#07080d">
   <script src="theme.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -230,6 +233,7 @@
         const { error } = await sb.from("societies").update(fields).eq("id", society.id);
         if (error) throw error;
         Object.assign(society, fields);
+        sdCacheClear();
       }
       if (step === 1 && !existingEvent && $("e-name").value.trim().length >= 2) {
         const { data, error } = await sb.from("events").insert({

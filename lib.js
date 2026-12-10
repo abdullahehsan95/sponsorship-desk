@@ -40,8 +40,13 @@ function show(el, text, kind = "error") {
   if (text && kind !== "ok" && el.scrollIntoView) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
+// Grey placeholder rows (P0-4) sit in a page's list until its data arrives. Rendering the list
+// replaces them; if loading fails they are taken away so they don't shimmer forever.
+function sdSkeletonDone() { document.querySelectorAll(".skel").forEach(e => e.remove()); }
+
 // A message with a "Try again" button (A9).
 function showRetry(el, text, retry, kind = "error") {
+  sdSkeletonDone();
   show(el, text + " ", kind);
   const b = document.createElement("button");
   b.type = "button"; b.className = "btn small"; b.textContent = "Try again";
@@ -141,6 +146,32 @@ async function requireSession() {
   return session;
 }
 
+// ---- Short-lived cache (P0-4, 10 Dec) ----
+// Membership, role, plan usage and the admin flag are re-read on every tab change, which made each
+// page wait for 3 to 4 round trips before showing anything. They are now kept for 60 seconds in
+// sessionStorage (this browser tab only), keyed by the signed-in user. The database still checks
+// every read and write (RLS), so a stale cache can only show an old label, never grant access.
+// Cleared on sign-out and after anything that changes the team, role or plan (sdCacheClear).
+const SD_CACHE_TTL = 60 * 1000;
+const sdCacheKey = uid => "sd-cache:" + uid;
+function sdCacheGet(uid) {
+  try {
+    const c = JSON.parse(sessionStorage.getItem(sdCacheKey(uid)) || "null");
+    return c && Date.now() - c.at < SD_CACHE_TTL ? c : null;
+  } catch { return null; }
+}
+function sdCacheSet(uid, patch) {
+  if (!uid) return;
+  try {
+    const now = sdCacheGet(uid) || { at: Date.now() };
+    sessionStorage.setItem(sdCacheKey(uid), JSON.stringify({ ...now, ...patch }));
+  } catch { /* storage full or blocked: just don't cache */ }
+}
+function sdCacheClear() {
+  try { Object.keys(sessionStorage).filter(k => k.startsWith("sd-cache:")).forEach(k => sessionStorage.removeItem(k)); } catch { /* ignore */ }
+}
+let CURRENT_UID = null;
+
 async function fetchMembership(user) {
   const q = cols => sb.from("members").select(`role, societies(${cols})`).eq("user_id", user.id).limit(1);
   let { data, error } = await q("id, name, plan, university, join_code, contact_email");
@@ -173,10 +204,12 @@ async function createSociety(name) {
   const { data: created, error } = await sb
     .from("societies").insert({ name: name.trim() }).select().single();
   if (error) throw error;
+  sdCacheClear();
   return { ...created, role: "president" };
 }
 
 async function signOut() {
+  sdCacheClear();
   if (sb) await sb.auth.signOut();
   location.href = "index.html";
 }
@@ -231,7 +264,10 @@ function renderShell(session, society) {
   if (current && current.scrollIntoView) current.scrollIntoView({ inline: "center", block: "nearest" });
   window.scrollTo(0, 0);
   // Owners also get the admin page.
-  sb.rpc("is_admin").then(({ data }) => {
+  const cached = CURRENT_UID && sdCacheGet(CURRENT_UID);
+  const adminCheck = cached && typeof cached.admin === "boolean" ? Promise.resolve({ data: cached.admin })
+    : sb.rpc("is_admin").then(r => { if (!r.error) sdCacheSet(CURRENT_UID, { admin: r.data === true }); return r; });
+  adminCheck.then(({ data }) => {
     if (data === true && document.getElementById("tabs")) {
       document.getElementById("tabs").insertAdjacentHTML("beforeend",
         `<a href="admin.html"${here === "admin.html" ? ' aria-current="page"' : ""}>Admin</a>`);
@@ -245,6 +281,12 @@ async function refreshUsage(society) {
   const { data, error } = await sb.rpc("society_usage", { sid: society.id });
   if (error || !data || !data.length) return USAGE;
   USAGE = data[0];
+  sdCacheSet(CURRENT_UID, { usage: USAGE });
+  paintUsage();
+  return USAGE;
+}
+function paintUsage() {
+  if (!USAGE) return;
   const pill = document.getElementById("usage-pill");
   if (pill) {
     pill.hidden = false;
@@ -254,7 +296,6 @@ async function refreshUsage(society) {
     pill.title = "Your plan and this month's usage. Tap to see plans.";
     pill.classList.toggle("full", USAGE.plan === "free" && USAGE.drafts_this_month >= USAGE.draft_limit);
   }
-  return USAGE;
 }
 
 // Every signed-in page starts here. Returns { session, user, society, usage } or null.
@@ -265,9 +306,15 @@ async function boot({ allowNoSociety = false } = {}) {
   if (!guardConfig(msg)) { done(); return null; }
   const session = await requireSession();
   if (!session) return null;
+  CURRENT_UID = session.user.id;
+  const cached = sdCacheGet(CURRENT_UID);
   let society;
   try {
-    society = await getMySociety(session.user);
+    if (cached && cached.society) society = cached.society;
+    else {
+      society = await getMySociety(session.user);
+      if (society) sdCacheSet(CURRENT_UID, { at: Date.now(), society });
+    }
   } catch (err) {
     done();
     renderShell(session, null);
@@ -276,11 +323,14 @@ async function boot({ allowNoSociety = false } = {}) {
   }
   if (!society && !allowNoSociety) { location.href = "app.html"; return null; }
   renderShell(session, society);
-  const usage = society ? await refreshUsage(society) : null;
+  // The usage pill no longer holds the page back: show the last known numbers straight away and
+  // refresh them in the background. Pages that need exact numbers await ctx.usageReady.
+  if (society && cached && cached.usage) { USAGE = cached.usage; paintUsage(); }
+  const usageReady = society ? refreshUsage(society) : Promise.resolve(null);
   done();
   const page = document.getElementById("page");
   if (page) page.hidden = false;
-  return { session, user: session.user, society, usage };
+  return { session, user: session.user, society, usage: USAGE, usageReady };
 }
 
 // ---------------------------------------------------------------------

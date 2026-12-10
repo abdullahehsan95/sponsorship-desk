@@ -4,7 +4,7 @@
    from the saved choice, or the device setting the first time.
    Every page takes its look from the settings below.
    ===================================================================== */
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap");
+/* Fonts (Inter, JetBrains Mono) are loaded by a <link> in each page head, not a CSS import, so they download in parallel with this file (P0-4, 10 Dec). */
 
 :root {
   /* Shared */
@@ -675,3 +675,12 @@ body.sd-modal-open { overflow: hidden; }
 .sd-toast { margin: 0; display: flex; align-items: flex-start; gap: 10px; box-shadow: var(--shadow-lg); pointer-events: auto; }
 .sd-toast span { flex: 1; }
 .sd-toast-x { background: none; border: 0; color: inherit; font-size: 1.2rem; line-height: 1; cursor: pointer; padding: 0 2px; }
+
+/* Skeleton rows while a list loads (P0-4, 10 Dec) */
+.skel { height: 76px; border-radius: var(--radius); border: 1px solid var(--line);
+  background: linear-gradient(90deg, var(--card) 0%, var(--line) 50%, var(--card) 100%);
+  background-size: 200% 100%; animation: skel 1.3s ease-in-out infinite; }
+.skel + .skel { opacity: .7; }
+.skel + .skel + .skel { opacity: .45; }
+@keyframes skel { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }

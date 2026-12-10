@@ -6,6 +6,9 @@
   <title>Paste a reply · Sponsorship Desk</title>
   <meta name="theme-color" content="#07080d">
   <script src="theme.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -57,7 +60,7 @@
 
         <section>
           <h2>Recent replies</h2>
-          <div class="stack" id="recent"></div>
+          <div class="stack" id="recent"><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div></div>
         </section>
       </div>
     </div>
@@ -92,7 +95,7 @@
       const base = "id, lead_id, raw_text, label, amount, confidence, flagged, created_at, leads(company)";
       const { data, error } = await selectWithFallback("replies", base + ", stage, sentiment, next_step, rules, asks_for", base,
         q => q.eq("society_id", society.id).order("created_at", { ascending: false }).limit(15));
-      if (error) return;
+      if (error) { $("recent").innerHTML = ""; return; }
       $("recent").innerHTML = data.length ? data.map(r => `<div class="item">
         <div class="item-head"><strong>${escapeHtml(r.leads ? r.leads.company : "Unknown company")}</strong>
           <span>${r.flagged ? '<span class="pill warn">Flagged</span> ' : ""}${stagePill(r.stage, r.label)}<span class="pill ${r.label || ""}">${REPLY_LABEL[r.label] || "Not labelled"}</span></span></div>

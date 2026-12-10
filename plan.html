@@ -6,6 +6,9 @@
   <title>Plan · Sponsorship Desk</title>
   <meta name="theme-color" content="#07080d">
   <script src="theme.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -93,6 +96,7 @@
       setBusy(button, true, "Switching…");
       const { error } = await sb.rpc("change_plan", { sid: society.id, new_plan: plan });
       if (error) { setBusy(button, false); return show($("msg"), friendlyError(error)); }
+      sdCacheClear();
       society.plan = plan;
       render(await refreshUsage(society));
       show($("msg"), plan === "pro" ? "You're on Pro. Limits are lifted." : "You're back on Free.", "ok");
@@ -102,8 +106,11 @@
       const ctx = await boot();
       if (!ctx) return;
       society = ctx.society;
+      // Draw straight away from the last known numbers, then again once the fresh ones arrive.
       if (ctx.usage) render(ctx.usage);
-      else showRetry($("msg"), "We couldn't load your usage.", () => location.reload());
+      const fresh = await ctx.usageReady;
+      if (fresh) render(fresh);
+      else if (!ctx.usage) showRetry($("msg"), "We couldn't load your usage.", () => location.reload());
     })();
   </script>
 </body>

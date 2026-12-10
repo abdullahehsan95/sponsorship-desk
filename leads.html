@@ -6,6 +6,9 @@
   <title>Leads · Sponsorship Desk</title>
   <meta name="theme-color" content="#07080d">
   <script src="theme.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -24,7 +27,7 @@
         <section>
           <div class="section-title" style="margin-top:0"><h2>Your leads</h2><span class="meta"><span id="count"></span> <button class="linklike" id="export" type="button" hidden>Download as CSV</button></span></div>
           <input id="search" type="search" placeholder="Search companies, contacts or numbers" aria-label="Search leads" style="margin-bottom:12px">
-          <div class="stack" id="list"></div>
+          <div class="stack" id="list"><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div></div>
         </section>
 
         <section>
@@ -213,10 +216,21 @@
     const PREF_KEY = "sd-draft-prefs";
     const prefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch { return {}; } };
 
+    // Default channel (P0-3, 10 Dec): the lead's own contact details decide first.
+    // Phone only -> WhatsApp, email only -> email. Only when it has both (or neither) does the
+    // society's last-used channel win, and with no saved choice it falls back to email.
+    function defaultChannel(lead, pre = {}) {
+      if (["email", "whatsapp"].includes(pre.channel)) return pre.channel;
+      const phone = !!(lead.contact_phone || "").trim(), email = !!(lead.contact_email || "").trim();
+      if (phone && !email) return "whatsapp";
+      if (email && !phone) return "email";
+      const last = prefs().channel;
+      return ["email", "whatsapp"].includes(last) ? last : "email";
+    }
+
     function openDraftOptions(id, pre = {}) {
       const el = $("lead-" + id), lead = leads.find(x => x.id === id), p = prefs();
-      // Default channel: what the society used last, else whatever contact detail the lead has.
-      $("ch-" + id).value = (["email", "whatsapp"].includes(pre.channel) && pre.channel) || p.channel || (lead.contact_phone && !lead.contact_email ? "whatsapp" : lead.contact_email ? "email" : "whatsapp");
+      $("ch-" + id).value = defaultChannel(lead, pre);
       $("lang-" + id).value = ["english", "roman_urdu", "mixed", "urdu"].includes(p.language) ? p.language : "english";
       $("type-" + id).value = MESSAGE_TYPE[pre.type] ? pre.type : "";
       showRecipient(id);
@@ -268,7 +282,7 @@
       const lead = leads.find(x => x.id === id);
       // WhatsApp messages have no subject; that is how the approval queue tells them apart.
       const opts = $("lead-" + id).querySelector(".draft-opts");
-      const whatsapp = ((!opts.hidden && $("ch-" + id).value) || prefs().channel || (lead.contact_phone && !lead.contact_email ? "whatsapp" : "email")) === "whatsapp";
+      const whatsapp = ((!opts.hidden && $("ch-" + id).value) || defaultChannel(lead)) === "whatsapp";
       const first = lead.contact_name ? lead.contact_name.split(" ")[0] : "";
       const row = whatsapp
         ? { subject: null, body: `Assalam o Alaikum${first ? " " + first : ""},\n\n\n\n${society.name}` }
@@ -322,6 +336,10 @@
       if (company.length < 2) return show(formMsg, "Enter the company's name.");
       if (!emailOk(email)) return show(formMsg, "That email address doesn't look right.");
       if (leads.some(x => x.company.toLowerCase() === company.toLowerCase()) && !(await sdConfirm({ title: `${company} is already in your leads`, message: "Add it again as a second entry?", confirmLabel: "Add again" }))) return;
+      // P0-3 (10 Dec): a company with no way to reach it can't be drafted to, so ask once before saving it.
+      if (!email && !$("phone").value.trim() && !(await sdConfirm({ title: `No phone or email for ${company}`,
+        message: "You'll need a phone number (for WhatsApp) or an email before you can send anything. Save it anyway and add one later?",
+        confirmLabel: "Save anyway", cancelLabel: "Add a contact detail" }))) return $("email").focus();
       const b = $("add"); setBusy(b, true, "Adding…");
       const { error } = await sb.from("leads").insert({
         society_id: society.id, company, contact_name: $("contact").value.trim() || null,
