@@ -79,17 +79,19 @@
         <td data-label="Last active">${fmtDateTime(r.last_active)}</td></tr>`).join("")
         : '<tr><td colspan="11" class="empty">No societies yet.</td></tr>';
 
-      // Recent failures across societies. P0-7 (Day 3): owners no longer read other societies' tables
-      // directly; admin_recent_failures() returns only workflow, society name, time and the error with
-      // emails and phone numbers masked. Until that SQL is run, fall back to the old direct read.
+      // Recent failures across societies (P0-7). admin_recent_failures() returns only the workflow, society,
+      // time and a fixed category, never the stored error text. Until that SQL is run, the fallback reads
+      // the same list WITHOUT the error column, so no raw error message is ever shown here.
       let { data: fails, error: fe } = await sb.rpc("admin_recent_failures", { n: 25 });
-      if (fe) ({ data: fails } = await sb.from("ai_runs").select("workflow, error, created_at, societies(name)")
-        .eq("status", "failed").order("created_at", { ascending: false }).limit(25));
-      else fails = (fails || []).map(f => ({ ...f, societies: f.society_name ? { name: f.society_name } : null }));
+      if (fe) {
+        ({ data: fails } = await sb.from("ai_runs").select("workflow, created_at, societies(name)")
+          .eq("status", "failed").order("created_at", { ascending: false }).limit(25));
+        fails = (fails || []).map(f => ({ workflow: f.workflow, created_at: f.created_at, society_name: f.societies ? f.societies.name : null, category: null }));
+      }
       $("failures").innerHTML = (fails || []).length ? fails.map(f => `<div class="item">
-        <div class="item-head"><strong>${escapeHtml(WORKFLOW_LABEL[f.workflow] || f.workflow)}</strong><span class="meta">${fmtDateTime(f.created_at)}</span></div>
-        <div class="meta">${escapeHtml(f.societies ? f.societies.name : "Unknown society")}</div>
-        <div class="meta" style="word-break:break-word">${escapeHtml(f.error || "No error message")}</div></div>`).join("")
+        <div class="item-head"><strong>${escapeHtml(WORKFLOW_LABEL[f.workflow] || "Other")}</strong><span class="meta">${fmtDateTime(f.created_at)}</span></div>
+        <div class="meta">${escapeHtml(f.society_name || "Unknown society")}</div>
+        <div class="meta">${escapeHtml(f.category || "Details hidden for privacy")}</div></div>`).join("")
         : '<p class="empty">No failed runs.</p>';
     }
 
