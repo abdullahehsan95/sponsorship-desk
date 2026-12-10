@@ -51,8 +51,11 @@
       const build = q => q.eq("society_id", society.id).order("created_at", { ascending: false });
       const full = base + ", channel, language, ask, to_name, to_phone, to_email";
       // message_type and meta come from the 10 Dec migration; older databases fall back to the columns they have.
-      let { data, error } = await build(sb.from("drafts").select(full + ", message_type, meta"));
-      if (error && /column|relationship|schema cache/i.test(error.message || "")) ({ data, error } = await selectWithFallback("drafts", full, base, build));
+      // approved_to_email comes from P0-8 (the address the approver saw); older databases don't have it.
+      const colErr = e => e && /column|relationship|schema cache/i.test(e.message || "");
+      let { data, error } = await build(sb.from("drafts").select(full + ", message_type, meta, approved_to_email"));
+      if (colErr(error)) ({ data, error } = await build(sb.from("drafts").select(full + ", message_type, meta")));
+      if (colErr(error)) ({ data, error } = await selectWithFallback("drafts", full, base, build));
       if (error) return showRetry(msg, friendlyError(error), load);
       drafts = data;
       await loadSendInfo();
@@ -61,7 +64,7 @@
 
     async function loadSendInfo() {
       const st = await sb.rpc("get_send_status");
-      if (st.error) sendState = /function|schema cache|not find|PGRST202|42883/i.test(st.error.message || st.error.code || "") ? null : { sending_enabled: false, test_mode: true };
+      if (st.error) sendState = (st.error.code === "PGRST202" || st.error.code === "42883" || /could not find the function/i.test(st.error.message || "")) ? null : { sending_enabled: false, test_mode: true };
       else sendState = (st.data && st.data[0]) || { sending_enabled: false, test_mode: true };
       attempts = {};
       const locked = drafts.filter(d => LOCKED.includes(d.status)).map(d => d.id);
@@ -159,9 +162,20 @@
         ${lockNote(d)}
         ${aiNotes(d)}
         ${d.status === "approved" ? `<div class="meta">Editing an approved ${wa ? "message" : "email"} sends it back for approval.</div>` : ""}
+        ${snapshotNote(d, wa)}
         <div class="notice" data-role="act-box" hidden></div>
         <div class="btn-row">${actions}</div>
       </article>`;
+    }
+
+    // P0-8: desk sending goes only to the address the approver approved. Emails approved before P0-8 have no such
+    // address yet, so they need one more approval before the desk can send them (Mark as sent still works).
+    function snapshotNote(d, wa) {
+      if (wa || d.status !== "approved" || sendState === null || !("approved_to_email" in d)) return "";
+      if (d.approved_to_email) return `<div class="meta">Approved to go to ${escapeHtml(d.approved_to_email)}.</div>`;
+      return `<div class="notice info">This email was approved before the address check was added. ${canApprove(society)
+        ? `To send it from the desk, approve it again. <button class="btn small" data-act="reapprove">Approve again</button>`
+        : "To send it from the desk, ask the president or an approver to approve it again."}</div>`;
     }
 
     // P0-8: why a draft is locked, with the reference printed at the bottom of the email.
@@ -230,6 +244,13 @@
         }
         if (action === "reopen") await update({ status: "pending" });
         if (action === "refresh") { await load(); return; }
+        if (action === "reapprove") {
+          await update({ status: "pending" });
+          await update({ status: "approved" });
+          await load();
+          show(msg, "Approved again. It will go to the address shown on the email.", "ok");
+          return;
+        }
         if (["was-sent", "was-sent-n8n", "not-sent"].includes(action)) {
           const ref = refOf(attempts[d.id]);
           const yes = action === "not-sent"
@@ -286,7 +307,7 @@
       } catch (err) {
         setBusy(button, false);
         // Approve, reject, reopen, save and mark-as-sent only change a status, so they are safe to repeat.
-        if (["approve", "reject", "reopen", "save", "mark", "refresh"].includes(action)) showRetry(box, friendlyError(err), () => act(id, action, button));
+        if (["approve", "reject", "reopen", "save", "mark", "refresh", "reapprove"].includes(action)) showRetry(box, friendlyError(err), () => act(id, action, button));
         else if (action === "send") sendFailed(d, box, err, button);
         else show(box, friendlyError(err));
       }
@@ -330,8 +351,13 @@
     }
 
     async function markSent(d) {
-      const { error } = await sb.from("drafts").update({ status: "sent" }).eq("id", d.id);
-      if (error) throw error;
+      // P0-8: "Mark as sent" goes through an audited database function. A database without P0-8 doesn't have it,
+      // so then the draft is updated directly as before.
+      const r = await sb.rpc("mark_draft_sent_manually", { p_draft: d.id });
+      if (r.error && (r.error.code === "PGRST202" || r.error.code === "42883" || /could not find the function/i.test(r.error.message || ""))) {
+        const { error } = await sb.from("drafts").update({ status: "sent" }).eq("id", d.id);
+        if (error) throw error;
+      } else if (r.error) throw r.error;
       if (d.lead_id) {
         const fields = { last_contacted_at: new Date().toISOString() };
         if (!d.leads || d.leads.status === "new") fields.status = "contacted";
