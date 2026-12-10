@@ -424,7 +424,8 @@ async function callWorkflow(name, payload, society, { timeoutMs = 90000 } = {}) 
     fail(m && String(m).length < 200 ? String(m) : `${label} had a problem. Nothing was lost. Try again in a minute.`,
          `HTTP ${res.status}: ${m || "no message"}`, !alreadyLogged,
          // outcome/ref: workflow 7 (P0-8) says whether an email was definitely not sent, or may have gone out.
-         { status: res.status, serverMessage: m ? String(m) : "", outcome: body && typeof body.outcome === "string" ? body.outcome : "", ref: body && typeof body.ref === "string" ? body.ref : "" });
+         { status: res.status, serverMessage: m ? String(m) : "", outcome: body && typeof body.outcome === "string" ? body.outcome : "", ref: body && typeof body.ref === "string" ? body.ref : "",
+           failureCategory: body && typeof body.failure_category === "string" ? body.failure_category : "" });
   }
   if (!body) fail(`${label} sent back an empty answer. Try again.`, `HTTP ${res.status}: empty or non-JSON body`);
   return body;
