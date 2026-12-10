@@ -327,9 +327,11 @@ function waLink(phone, text) {
 async function callWorkflow(name, payload, society, { timeoutMs = 90000 } = {}) {
   const label = WORKFLOW_LABEL[name] || "The AI";
   const url = (cfg.N8N || {})[name];
-  const fail = (friendly, technical, log = true) => {
+  // status: the HTTP status n8n answered with; noResponse: we never got an answer (network or timeout),
+  // so we can't know whether the workflow did its job.
+  const fail = (friendly, technical, log = true, extra = {}) => {
     if (log) logFailure(name, society, technical);
-    const e = new Error(technical); e.friendly = friendly; throw e;
+    const e = new Error(technical); e.friendly = friendly; Object.assign(e, extra); throw e;
   };
   if (!url) fail(`${label} isn't switched on yet. Your work is saved, so try again later.`, "Webhook address not set in config.js");
 
@@ -350,7 +352,7 @@ async function callWorkflow(name, payload, society, { timeoutMs = 90000 } = {}) 
   } catch (err) {
     fail(err.name === "AbortError"
       ? `${label} is taking too long. Nothing was lost. Try again in a minute.`
-      : `We couldn't reach ${label.toLowerCase()} right now. Nothing was lost. Try again in a minute.`, String(err));
+      : `We couldn't reach ${label.toLowerCase()} right now. Nothing was lost. Try again in a minute.`, String(err), true, { noResponse: true });
   } finally {
     clearTimeout(timer);
   }
@@ -362,10 +364,10 @@ async function callWorkflow(name, payload, society, { timeoutMs = 90000 } = {}) 
     const m = body && (body.error || body.message);
     // n8n logs its own failures and says so with logged: true.
     const alreadyLogged = !!(body && body.logged === true);
-    if (res.status === 401 || res.status === 403) fail("Your sign-in has expired. Sign in again to continue.", `HTTP ${res.status}`, !alreadyLogged);
-    if (m && String(m).startsWith("PLAN_LIMIT: ")) fail(String(m).replace("PLAN_LIMIT: ", ""), m, false);
+    if (res.status === 401 || res.status === 403) fail("Your sign-in has expired. Sign in again to continue.", `HTTP ${res.status}`, !alreadyLogged, { status: res.status });
+    if (m && String(m).startsWith("PLAN_LIMIT: ")) fail(String(m).replace("PLAN_LIMIT: ", ""), m, false, { status: res.status });
     fail(m && String(m).length < 200 ? String(m) : `${label} had a problem. Nothing was lost. Try again in a minute.`,
-         `HTTP ${res.status}: ${m || "no message"}`, !alreadyLogged);
+         `HTTP ${res.status}: ${m || "no message"}`, !alreadyLogged, { status: res.status, serverMessage: m ? String(m) : "" });
   }
   if (!body) fail(`${label} sent back an empty answer. Try again.`, `HTTP ${res.status}: empty or non-JSON body`);
   return body;

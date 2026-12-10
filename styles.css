@@ -661,8 +661,11 @@ textarea.urdu, .urdu { font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastalee
 .contact-row select { width: auto; min-width: 0; }
 
 /* ---------- 10 Dec (P0-2): in-site dialog and toasts, replacing browser popups ---------- */
-.sd-modal-back { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgba(8, 9, 20, .55); animation: drop-in .2s var(--ease) both; }
-.sd-modal { width: min(440px, 100%); background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 20px 22px; }
+/* The backdrop only fades; the dialog itself is never see-through (solid card colour, no opacity animation). */
+.sd-modal-back { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgba(6, 7, 16, .62); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); animation: fade .15s ease-out both; }
+.sd-modal { position: relative; isolation: isolate; width: min(440px, 100%); background-color: var(--card); opacity: 1; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 20px 22px; animation: sd-pop .18s var(--ease) both; }
+@keyframes sd-pop { from { transform: translateY(8px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .sd-modal-back, .sd-modal { animation: none; } }
 .sd-modal h2 { margin: 0 0 8px; font-size: 1.15rem; }
 .sd-modal p { margin: 0 0 16px; color: var(--muted); overflow-wrap: anywhere; }
 .sd-modal .btn-row { justify-content: flex-end; flex-wrap: wrap; }

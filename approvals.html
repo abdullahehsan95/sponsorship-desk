@@ -209,11 +209,38 @@
         }
       } catch (err) {
         setBusy(button, false);
-        // Approve, reject, reopen, save and mark-as-sent are safe to repeat; send re-checks "approved" in n8n,
-        // so a retry can't send twice.
-        if (["send", "approve", "reject", "reopen", "save", "mark"].includes(action)) showRetry(box, friendlyError(err), () => act(id, action, button));
+        // Approve, reject, reopen, save and mark-as-sent only change a status, so they are safe to repeat.
+        if (["approve", "reject", "reopen", "save", "mark"].includes(action)) showRetry(box, friendlyError(err), () => act(id, action, button));
+        else if (action === "send") sendFailed(d, box, err, button);
         else show(box, friendlyError(err));
       }
+    }
+
+    // Sending email: workflow 7 refuses a draft that is already marked sent, but it marks it only AFTER the
+    // email has gone. So if we got no answer (connection dropped, timeout) or an unexpected server error, the
+    // email may already be out. Then we never offer "Try again": the person checks first.
+    function sendSureNotSent(err) {
+      if (err.noResponse) return false;
+      if ([400, 401, 402, 403, 404, 409, 503].includes(err.status)) return true;     // refused before sending
+      return /couldn't be sent/i.test(err.serverMessage || "");                   // the mail server said no
+    }
+    function sendFailed(d, box, err, button) {
+      if (sendSureNotSent(err)) return showRetry(box, friendlyError(err), () => act(d.id, "send", button));
+      const said = /was sent/i.test(err.serverMessage || "") ? err.serverMessage + " " : "";
+      show(box, said + "We couldn't confirm whether this email went out. Please don't send it again yet. Tap \"Check status\": if it shows as sent, you're done. If not, look in the Mail record before trying again.", "warn");
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn small"; b.textContent = "Check status";
+      b.onclick = async () => {
+        setBusy(b, true, "Checking…");
+        const { data, error } = await sb.from("drafts").select("status, sent_at").eq("id", d.id).maybeSingle();
+        setBusy(b, false);
+        if (error) return sdToast(friendlyError(error), "error");
+        if (data && data.status === "sent") { await load(); tab = "sent"; render(); return sdToast("It was sent. It's under Sent and on the Mail record page."); }
+        sdToast("It isn't marked as sent. Check the Mail record (and the desk inbox in test mode) before sending again.", "warn", { timeout: 12000 });
+      };
+      box.append(" ", b);
+      const a = document.createElement("a"); a.href = "mail.html"; a.className = "btn small ghost"; a.textContent = "Open Mail record";
+      box.append(" ", a);
     }
 
     async function markSent(d) {
