@@ -12,6 +12,11 @@ const sb = configMissing ? null : supabase.createClient(cfg.SUPABASE_URL, cfg.SU
 
 // Turn technical errors into messages a customer can act on (A9).
 function friendlyError(err) {
+  // P0-4: the 60 s cache is for display only. If the server says no (permission, not a member,
+  // expired sign-in), the cached role/plan may be out of date, so drop it; the next page re-reads it.
+  const raw = String((err && (err.serverMessage || err.message || err.error_description)) || err || "");
+  if ((err && (err.status === 401 || err.status === 403 || err.code === "42501" || err.code === "PGRST301"))
+      || /row-level security|permission denied|Only the (society )?president|PLAN_LIMIT|isn.t part of this society|not a member|Sign in first|JWT expired|invalid JWT|not authenticated/i.test(raw)) sdCacheClear();
   if (err && err.friendly) return err.friendly;
   const msg = (err && (err.message || err.error_description || String(err))) || "";
   if (msg.startsWith("PLAN_LIMIT: ")) return msg.replace("PLAN_LIMIT: ", "");

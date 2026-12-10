@@ -216,14 +216,15 @@
     const PREF_KEY = "sd-draft-prefs";
     const prefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch { return {}; } };
 
-    // Default channel (P0-3, 10 Dec): the lead's own contact details decide first.
-    // Phone only -> WhatsApp, email only -> email. Only when it has both (or neither) does the
-    // society's last-used channel win, and with no saved choice it falls back to email.
+    // Default channel (P0-3, 10 Dec): the lead's own contact details always decide first.
+    // Phone only -> WhatsApp, email only -> email; nothing else (not even a channel in the
+    // "Draft this" link) overrides that. Only when it has both (or neither) does the link's
+    // channel win, then the society's last-used channel, then email.
     function defaultChannel(lead, pre = {}) {
-      if (["email", "whatsapp"].includes(pre.channel)) return pre.channel;
       const phone = !!(lead.contact_phone || "").trim(), email = !!(lead.contact_email || "").trim();
       if (phone && !email) return "whatsapp";
       if (email && !phone) return "email";
+      if (["email", "whatsapp"].includes(pre.channel)) return pre.channel;
       const last = prefs().channel;
       return ["email", "whatsapp"].includes(last) ? last : "email";
     }

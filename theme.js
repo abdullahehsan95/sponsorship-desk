@@ -19,10 +19,19 @@
     if (mq.addEventListener) mq.addEventListener("change", onChange); else if (mq.addListener) mq.addListener(onChange);
   }
 
+  // A page-change animation is skipped (and the browser logs "Transition was aborted") when the
+  // person clicks again before it finishes. That is harmless; swallow it so it isn't an uncaught error.
+  function quiet(vt) {
+    if (!vt) return;
+    ["ready", "finished", "updateCallbackDone"].forEach(function (k) { if (vt[k] && vt[k].catch) vt[k].catch(function () {}); });
+  }
+  window.addEventListener("pageswap", function (e) { quiet(e.viewTransition); });
+  window.addEventListener("pagereveal", function (e) { quiet(e.viewTransition); });
+
   function setTheme(t) {
     root.classList.add("theme-anim");
     var go = function () { apply(t); };
-    if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(go); else go();
+    if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) quiet(document.startViewTransition(go)); else go();
     try { localStorage.setItem(KEY, t); } catch (e) {}
     setTimeout(function () { root.classList.remove("theme-anim"); }, 450);
     document.querySelectorAll(".theme-toggle").forEach(label);
