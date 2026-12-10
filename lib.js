@@ -94,6 +94,24 @@ const LEAD_STATUS = {
 };
 const REPLY_LABEL = { interested: "Interested", declined: "Declined", wants_call: "Wants a call", needs_human: "Needs a human" };
 const DRAFT_STATUS = { pending: "Waiting for approval", approved: "Approved", rejected: "Rejected", sent: "Sent" };
+// New AI outputs (10 Dec): message types, languages and the reply reader's stage / sentiment.
+const MESSAGE_TYPE = { first_pitch: "First pitch", follow_up: "Follow-up", thank_you: "Thank-you", renewal: "Renewal (sponsored before)", in_kind: "In-kind ask (food, products, venue)" };
+const LANGUAGE_LABEL = { english: "English", roman_urdu: "Roman Urdu", mixed: "English + Roman Urdu", urdu: "Urdu (اردو)" };
+const STAGE_LABEL = { ready_to_sponsor: "Ready to sponsor", needs_info: "Wants more info", wants_call: "Wants a call", not_now: "Not now", declined: "Declined", redirected: "Sent us to someone else", needs_human: "Needs a human" };
+// Stage colours reuse the existing pill colours, so both themes work.
+const STAGE_PILL = { ready_to_sponsor: "interested", needs_info: "contacted", wants_call: "wants_call", not_now: "", declined: "declined", redirected: "contacted", needs_human: "needs_human" };
+const SENTIMENT_LABEL = { positive: "Positive tone", neutral: "Neutral tone", negative: "Negative tone" };
+// A link the AI suggests is only used if it points at one of our own pages (e.g. "deck.html#packages").
+const safePageLink = href => typeof href === "string" && /^[a-z0-9_-]+\.html(#[a-z0-9_-]+)?$/i.test(href) ? href : null;
+// Rule codes from the reply reader, in plain words.
+function ruleText(r) {
+  const s = String(r || "");
+  if (s.startsWith("R1")) return "It looked suspicious (spam, a link, bank details or instructions to the AI), so a person must read it.";
+  if (s.startsWith("R2")) return "The AI wasn't sure enough (" + (s.match(/\d+%/) || ["low"])[0] + " confident), so a person should check it.";
+  if (s.startsWith("R3")) return "The label and the stage the AI picked didn't agree, so a person should check it.";
+  if (s.startsWith("R4")) return "It said no but named an amount, so a person should check it.";
+  return s;
+}
 const ROLE_LABEL = { president: "President", approver: "Approver", member: "Member" };
 const WORKFLOW_LABEL = {
   draft_outreach: "AI drafting", index_deck: "Reading your document", classify_reply: "Reading the reply",

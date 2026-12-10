@@ -89,14 +89,16 @@
     }
 
     async function loadRecent() {
-      const { data, error } = await sb.from("replies").select("id, raw_text, label, amount, confidence, flagged, created_at, leads(company)")
-        .eq("society_id", society.id).order("created_at", { ascending: false }).limit(15);
+      const base = "id, lead_id, raw_text, label, amount, confidence, flagged, created_at, leads(company)";
+      const { data, error } = await selectWithFallback("replies", base + ", stage, sentiment, next_step, rules, asks_for", base,
+        q => q.eq("society_id", society.id).order("created_at", { ascending: false }).limit(15));
       if (error) return;
       $("recent").innerHTML = data.length ? data.map(r => `<div class="item">
         <div class="item-head"><strong>${escapeHtml(r.leads ? r.leads.company : "Unknown company")}</strong>
-          <span>${r.flagged ? '<span class="pill warn">Flagged</span> ' : ""}<span class="pill ${r.label || ""}">${REPLY_LABEL[r.label] || "Not labelled"}</span></span></div>
-        <div class="meta">${fmtDateTime(r.created_at)}${r.amount ? " · " + rs(r.amount) : ""}${r.confidence != null ? " · " + Math.round(r.confidence * 100) + "% sure" : " · labelled by hand"}</div>
+          <span>${r.flagged ? '<span class="pill warn">Flagged</span> ' : ""}${stagePill(r.stage)}<span class="pill ${r.label || ""}">${REPLY_LABEL[r.label] || "Not labelled"}</span></span></div>
+        <div class="meta">${fmtDateTime(r.created_at)}${r.amount ? " · " + rs(r.amount) : ""}${r.confidence != null ? " · " + Math.round(r.confidence * 100) + "% sure" : " · labelled by hand"}${r.sentiment && SENTIMENT_LABEL[r.sentiment] ? " · " + SENTIMENT_LABEL[r.sentiment] : ""}</div>
         <div class="meta" style="margin-top:4px">${escapeHtml(r.raw_text.slice(0, 160))}${r.raw_text.length > 160 ? "…" : ""}</div>
+        ${r.next_step && r.next_step.text ? `<div class="meta" style="margin-top:4px"><strong>Next:</strong> ${escapeHtml(r.next_step.text)}${validDate(r.next_step.follow_up_on) ? " · follow up " + fmtDate(r.next_step.follow_up_on) : ""}${draftThisLink(r.lead_id, r.next_step, "linklike")}</div>` : ""}
       </div>`).join("") : '<p class="empty">No replies yet.</p>';
     }
 
@@ -111,13 +113,35 @@
       const label = r.label || "needs_human";
       $("result").hidden = false;
       $("result").innerHTML = `
-        <div class="item-head"><strong>${escapeHtml(leads.find(l => l.id === $("lead").value)?.company || "")}</strong><span class="pill ${label}">${REPLY_LABEL[label]}</span></div>
+        <div class="item-head"><strong>${escapeHtml(leads.find(l => l.id === $("lead").value)?.company || "")}</strong><span>${stagePill(r.stage)}<span class="pill ${label}">${REPLY_LABEL[label]}</span></span></div>
         <div class="meta">${r.amount ? "Amount mentioned: " + rs(r.amount) + " · " : "No amount mentioned · "}${sure != null ? sure + "% sure" : "Labelled by hand"}</div>
         ${r.flagged ? '<div class="notice warn">This reply looks unusual (it may be spam or contain instructions to the AI). A person should read it.</div>' : ""}
-        ${label === "needs_human" && !r.flagged ? '<div class="notice warn">The AI wasn\'t sure, so this is on your "needs a human" list.</div>' : ""}
+        ${label === "needs_human" && !r.flagged && !(Array.isArray(r.rules) && r.rules.length) ? '<div class="notice warn">The AI wasn\'t sure, so this is on your "needs a human" list.</div>' : ""}
+        ${Array.isArray(r.rules) && r.rules.length ? `<div class="notice warn"><strong>Why a person should read this:</strong><ul class="ai-list">${r.rules.map(x => `<li>${escapeHtml(ruleText(x))}</li>`).join("")}</ul></div>` : ""}
+        ${factsHtml(r)}
         ${contactsHtml(r.contacts)}
         <div class="btn-row"><a class="btn small" href="pipeline.html">See pipeline</a><button class="btn small ghost" type="button" id="another">Paste another</button></div>`;
       $("another").onclick = () => { $("result").hidden = true; $("text").value = ""; $("text").focus(); };
+    }
+
+    // ---- New reply-reader outputs (10 Dec). All AI output is escaped and shown as plain text. ----
+    const validDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
+    const stagePill = st => STAGE_LABEL[st] ? `<span class="pill ${STAGE_PILL[st]}">${STAGE_LABEL[st]}</span> ` : "";
+    // "Draft this": opens the draft card on Leads with the suggested kind of message already picked.
+    function draftThisLink(leadId, ns, cls = "btn small") {
+      if (!leadId || !ns || !MESSAGE_TYPE[ns.message_type]) return "";
+      return ` <a class="${cls}" href="leads.html?lead=${encodeURIComponent(leadId)}&type=${encodeURIComponent(ns.message_type)}">Draft this</a>`;
+    }
+    function factsHtml(r) {
+      const asks = Array.isArray(r.asks_for) ? r.asks_for.filter(Boolean) : [];
+      const facts = [];
+      if (r.sentiment && SENTIMENT_LABEL[r.sentiment]) facts.push(`<div><span class="muted">Their tone:</span> ${r.sentiment[0].toUpperCase() + r.sentiment.slice(1)}</div>`);
+      if (asks.length) facts.push(`<div><span class="muted">They asked for:</span> ${asks.map(escapeHtml).join(", ")}</div>`);
+      const ns = r.next_step && typeof r.next_step === "object" ? r.next_step : null;
+      const next = ns && ns.text ? `<div class="next-step"><strong>Suggested next step:</strong> ${escapeHtml(ns.text)}
+          ${validDate(ns.follow_up_on) ? `<div style="margin-top:4px">Follow up by <strong>${fmtDate(ns.follow_up_on)}</strong></div>` : ""}
+          ${draftThisLink($("lead").value, ns) ? `<div class="btn-row" style="margin-top:8px">${draftThisLink($("lead").value, ns)}</div>` : ""}</div>` : "";
+      return (facts.length ? `<div class="reply-facts">${facts.join("")}</div>` : "") + next;
     }
 
     // Contact details the AI found in the reply. n8n only keeps details that appear word for word in the
@@ -129,8 +153,13 @@
       return `<h3 class="mt" style="margin-bottom:4px">Contact details in this reply</h3>` + found.map((c, i) => {
         const line = [c.name && (c.designation ? `${c.name} (${c.designation})` : c.name), c.phone, c.email].filter(Boolean).map(escapeHtml).join(" · ");
         const can = c.phone || c.email;
-        return `<div class="meta" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0">${line}
-          ${can ? `<button class="btn small ghost" type="button" data-save-contact="${i}">Save contact</button>` : '<span class="hint">(no phone or email to save)</span>'}</div>`;
+        // Preferred channel from the AI (email if they gave one, else WhatsApp); the person can change it.
+        const pref = c.preferred_channel === "whatsapp" || (!c.email && c.phone) ? "whatsapp" : "email";
+        const chooser = c.phone && c.email ? `<label class="hint" for="cc-${i}">Reach by</label><select id="cc-${i}" aria-label="How to reach this contact">
+            <option value="email"${pref === "email" ? " selected" : ""}>Email</option><option value="whatsapp"${pref === "whatsapp" ? " selected" : ""}>WhatsApp</option></select>`
+          : `<span class="hint">(${c.phone ? "WhatsApp" : "email"})</span>`;
+        return `<div class="meta contact-row">${line} ${can ? chooser : ""}
+          ${can ? `<button class="btn small ghost" type="button" data-save-contact="${i}">Add contact</button>` : '<span class="hint">(no phone or email to save)</span>'}</div>`;
       }).join("") + '<div class="notice" id="contact-msg" hidden></div>';
     }
 
@@ -155,7 +184,11 @@
           Object.assign(lead, patch);
         }
         button.textContent = "Saved"; button.disabled = true;
-        show($("contact-msg"), `Saved to ${lead.company}${Object.keys(patch).length ? " and filled in the lead's missing details" : ""}.`, "ok");
+        const via = $("cc-" + i) ? $("cc-" + i).value : (c.phone && !c.email ? "whatsapp" : "email");
+        show($("contact-msg"), `Saved to ${lead.company} as a${via === "whatsapp" ? " WhatsApp" : "n email"} contact${Object.keys(patch).length ? ", and filled in the lead's missing details" : ""}. `, "ok");
+        const a = document.createElement("a");
+        a.href = `leads.html?lead=${encodeURIComponent(leadId)}&channel=${via}`; a.textContent = "Draft to them";
+        $("contact-msg").appendChild(a);
       } catch (err) {
         setBusy(button, false);
         show($("contact-msg"), friendlyError(err));

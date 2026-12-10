@@ -7,6 +7,8 @@
   <meta name="theme-color" content="#07080d">
   <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600&display=swap">
 </head>
 <body>
   <header id="shell" class="top"></header>
@@ -36,8 +38,11 @@
 
     async function load() {
       const base = "id, lead_id, subject, body, status, created_at, approved_at, sent_at, leads(company, contact_name, contact_designation, contact_email, contact_phone, status)";
-      const { data, error } = await selectWithFallback("drafts", base + ", channel, language, ask, to_name, to_phone, to_email", base,
-        q => q.eq("society_id", society.id).order("created_at", { ascending: false }));
+      const build = q => q.eq("society_id", society.id).order("created_at", { ascending: false });
+      const full = base + ", channel, language, ask, to_name, to_phone, to_email";
+      // message_type and meta come from the 10 Dec migration; older databases fall back to the columns they have.
+      let { data, error } = await build(sb.from("drafts").select(full + ", message_type, meta"));
+      if (error && /column|relationship|schema cache/i.test(error.message || "")) ({ data, error } = await selectWithFallback("drafts", full, base, build));
       if (error) return showRetry(msg, friendlyError(error), load);
       drafts = data;
       render();
@@ -58,6 +63,7 @@
         return;
       }
       $("list").innerHTML = rows.map(card).join("");
+      if ($("list").querySelector(".ai-tips")) localStorage.setItem(TIPS_SEEN, "1");
     }
 
     function card(d) {
@@ -69,8 +75,8 @@
       const toEmail = d.to_email || lead.contact_email || "";
       const addr = wa ? toPhone : toEmail;
       const to = addr ? `${toName ? toName + " · " : ""}${addr}` : wa ? "No WhatsApp number for this contact yet" : "No email for this contact yet";
-      const LANG = { english: "English", roman_urdu: "Roman Urdu", mixed: "English + Roman Urdu" };
-      const chips = [d.language && LANG[d.language], d.ask && "Asking for " + d.ask].filter(Boolean);
+      const chips = [d.message_type && MESSAGE_TYPE[d.message_type], d.language && LANGUAGE_LABEL[d.language], d.ask && "Asking for " + d.ask].filter(Boolean);
+      const urdu = d.language === "urdu";
       const waFor = wa ? `<div class="to-card">
           <div><span class="muted">For</span> <strong>${escapeHtml(toName || "No name yet")}</strong>${lead.contact_designation && toName === lead.contact_name ? ` <span class="muted">(${escapeHtml(lead.contact_designation)})</span>` : ""} <span class="muted">at ${escapeHtml(lead.company || "")}</span></div>
           <div><span class="muted">WhatsApp</span> <strong>${escapeHtml(toPhone || "no number yet")}</strong>${toPhone ? ` <button class="linklike" data-act="copy-number">Copy number</button>` : ` <a href="contacts.html">Add a number</a>`}</div>
@@ -107,11 +113,35 @@
         <div class="meta">${wa ? "" : `To: ${escapeHtml(to)} · `}${d.status === "sent" ? "Sent " + fmtDateTime(d.sent_at) : "Drafted " + fmtDateTime(d.created_at)}${chips.length ? " · " + escapeHtml(chips.join(" · ")) : ""}</div>
         ${waFor}
         <div class="field mt" ${wa ? "hidden" : ""}><label for="s-${d.id}">Subject</label><input id="s-${d.id}" value="${escapeHtml(d.subject || "")}" ${editable ? "" : "readonly"}></div>
-        <div class="field ${wa ? "mt" : ""}"><label for="b-${d.id}">${wa ? "WhatsApp message" : "Email"}</label><textarea id="b-${d.id}" rows="${wa ? 7 : 10}" ${editable ? "" : "readonly"}>${escapeHtml(d.body)}</textarea></div>
+        <div class="field ${wa ? "mt" : ""}"><label for="b-${d.id}">${wa ? "WhatsApp message" : "Email"}</label><textarea id="b-${d.id}" rows="${wa ? 7 : 10}" ${urdu ? 'dir="rtl" lang="ur" class="urdu"' : ""} ${editable ? "" : "readonly"}>${escapeHtml(d.body)}</textarea></div>
+        ${aiNotes(d)}
         ${d.status === "approved" ? `<div class="meta">Editing an approved ${wa ? "message" : "email"} sends it back for approval.</div>` : ""}
         <div class="notice" hidden></div>
         <div class="btn-row">${actions}</div>
       </article>`;
+    }
+
+    // What the AI said about its own draft (saved in drafts.meta on 10 Dec; older drafts have none).
+    // Everything here is AI output, so it is escaped and shown as plain text.
+    const TIPS_SEEN = "sd-tips-seen";
+    const tipsFirstTime = !localStorage.getItem(TIPS_SEEN);   // decided once per page visit, so re-renders keep them open
+    function aiNotes(d) {
+      const m = d.meta && typeof d.meta === "object" ? d.meta : null;
+      if (!m) return "";
+      const out = [];
+      if (m.channel_reason) out.push(`<div class="notice info">${escapeHtml(m.channel_reason)}</div>`);
+      if (m.phone_warning) out.push(`<div class="notice warn">${escapeHtml(m.phone_warning)}</div>`);
+      const issues = m.check && Array.isArray(m.check.issues) ? m.check.issues.filter(Boolean) : [];
+      if (issues.length && (d.status === "pending" || d.status === "approved"))
+        out.push(`<div class="notice warn"><strong>Please check before approving:</strong><ul class="ai-list">${issues.map(i => `<li>${escapeHtml(i)}</li>`).join("")}</ul></div>`);
+      const tips = Array.isArray(m.tips) ? m.tips.filter(t => t && t.text) : [];
+      if (tips.length && d.status === "pending") {
+        out.push(`<details class="ai-tips"${tipsFirstTime ? " open" : ""}><summary><span class="q" aria-hidden="true">?</span> How to get better drafts</summary><ul class="ai-list">${tips.map(t => {
+          const href = safePageLink(t.href);
+          return `<li>${escapeHtml(t.text)}${href ? ` <a href="${href}">Open</a>` : ""}</li>`;
+        }).join("")}</ul></details>`);
+      }
+      return out.join("");
     }
 
     async function act(id, action, button) {

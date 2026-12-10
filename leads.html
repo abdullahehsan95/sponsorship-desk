@@ -102,7 +102,8 @@
       const want = new URLSearchParams(location.search).get("lead");
       if (firstRender && want && $("lead-" + want)) {
         $("lead-" + want).scrollIntoView({ block: "center" });
-        if ($("lead-" + want).querySelector('[data-act="draft-open"]')) openDraftOptions(want);
+        const qs = new URLSearchParams(location.search);
+        if ($("lead-" + want).querySelector('[data-act="draft-open"]') || qs.get("type")) openDraftOptions(want, { type: qs.get("type"), channel: qs.get("channel") });
       }
       firstRender = false;
     }
@@ -128,9 +129,14 @@
               <div class="field"><label for="ch-${x.id}">Send by</label><select id="ch-${x.id}">
                 <option value="whatsapp">WhatsApp</option><option value="email">Email</option></select></div>
               <div class="field"><label for="lang-${x.id}">Language</label><select id="lang-${x.id}">
-                <option value="english">English</option><option value="roman_urdu">Roman Urdu</option><option value="mixed">Mix of both</option></select></div>
+                <option value="english">English</option><option value="roman_urdu">Roman Urdu</option><option value="mixed">Mix of both</option><option value="urdu">Urdu (اردو)</option></select></div>
             </div>
+
             <div class="meta" id="to-${x.id}" style="margin:-4px 0 12px"></div>
+            <div class="field"><label for="type-${x.id}">Kind of message <span class="hint">(optional)</span></label><select id="type-${x.id}">
+                <option value="">Let the AI choose</option>
+                ${Object.entries(MESSAGE_TYPE).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+              <div class="hint" style="margin-top:4px">"Let the AI choose" writes a first pitch, or a follow-up if you've already sent them something.</div></div>
             ${packagesFor(x).length ? `<div class="field"><label for="pkg-${x.id}">Ask for</label><select id="pkg-${x.id}">
                 <option value="">Let the AI pick the best package</option>
                 ${packagesFor(x).map(p => `<option value="${p.id}">${escapeHtml(packageLabel(p))}</option>`).join("")}
@@ -138,6 +144,17 @@
             <div class="field" id="askf-${x.id}"${packagesFor(x).length ? " hidden" : ""}><label for="ask-${x.id}">Ask for <span class="hint">(optional, e.g. Gold package or Rs 300,000)</span></label>
               <input id="ask-${x.id}" maxlength="120" placeholder="Leave empty to let the AI pick from your deck">
               ${packages.length ? "" : `<div class="hint" style="margin-top:4px">Tip: <a href="deck.html#packages">add your packages</a> to pick one here.</div>`}</div>
+            <details class="more-detail" id="more-${x.id}">
+              <summary>More detail <span class="hint">(optional: goal, hook, deadline, length)</span></summary>
+              <div class="field"><label for="goal-${x.id}">Goal of this message</label><input id="goal-${x.id}" maxlength="200" placeholder="e.g. Get a 10-minute call before 20 December"></div>
+              <div class="field"><label for="hook-${x.id}">Hook about this company</label><input id="hook-${x.id}" maxlength="200" placeholder="e.g. Their new student SIM bundle launches in January"></div>
+              <div class="row2">
+                <div class="field"><label for="deadline-${x.id}">Deadline</label><input id="deadline-${x.id}" maxlength="80" placeholder="e.g. 20 December"></div>
+                <div class="field"><label for="length-${x.id}">Length</label><select id="length-${x.id}">
+                  <option value="">Standard</option><option value="short">Short</option><option value="long">Long</option></select></div>
+              </div>
+              <div class="field"><label for="dnotes-${x.id}">Anything else the AI should know</label><textarea id="dnotes-${x.id}" rows="2" maxlength="400"></textarea></div>
+            </details>
             <div class="btn-row"><button class="btn small" data-act="draft" data-id="${x.id}">Write draft with AI</button><button class="btn small ghost" data-act="write" data-id="${x.id}">Write it myself</button><button class="linklike" data-act="draft-close" data-id="${x.id}">Cancel</button></div>
           </div>
           <div class="btn-row main-acts">
@@ -160,6 +177,14 @@
         return { ask: (packageLabel(p) + (p.includes ? ": " + p.includes : "")).slice(0, 200), package_id: p.id };
       }
       return { ask: typed || null, package_id: null };
+    }
+
+    // Detailed mode (10 Dec): only the fields that were filled in are sent.
+    function detailFor(id) {
+      const d = {};
+      [["goal", "goal"], ["hook", "hook"], ["deadline", "deadline"], ["dnotes", "notes"]].forEach(([f, k]) => { const v = $(f + "-" + id).value.trim(); if (v) d[k] = v; });
+      if ($("length-" + id).value) d.length = $("length-" + id).value;
+      return Object.keys(d).length ? d : null;
     }
 
     // Who the message goes to, shown before drafting and saved on the draft.
@@ -188,11 +213,12 @@
     const PREF_KEY = "sd-draft-prefs";
     const prefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch { return {}; } };
 
-    function openDraftOptions(id) {
+    function openDraftOptions(id, pre = {}) {
       const el = $("lead-" + id), lead = leads.find(x => x.id === id), p = prefs();
       // Default channel: what the society used last, else whatever contact detail the lead has.
-      $("ch-" + id).value = p.channel || (lead.contact_phone && !lead.contact_email ? "whatsapp" : lead.contact_email ? "email" : "whatsapp");
-      $("lang-" + id).value = p.language || "english";
+      $("ch-" + id).value = (["email", "whatsapp"].includes(pre.channel) && pre.channel) || p.channel || (lead.contact_phone && !lead.contact_email ? "whatsapp" : lead.contact_email ? "email" : "whatsapp");
+      $("lang-" + id).value = ["english", "roman_urdu", "mixed", "urdu"].includes(p.language) ? p.language : "english";
+      $("type-" + id).value = MESSAGE_TYPE[pre.type] ? pre.type : "";
       showRecipient(id);
       el.querySelector(".draft-opts").hidden = false;
       el.querySelector(".main-acts").hidden = true;
@@ -206,6 +232,7 @@
     async function draftWithAI(id, button) {
       const box = $("lead-" + id).querySelector(".notice");
       const channel = $("ch-" + id).value, language = $("lang-" + id).value, askInfo = askText(id), ask = askInfo.ask;
+      const message_type = $("type-" + id).value, detail = detailFor(id);
       localStorage.setItem(PREF_KEY, JSON.stringify({ channel, language }));
       show(box, "");
       const lead = leads.find(x => x.id === id);
@@ -216,14 +243,23 @@
         return box.insertAdjacentHTML("beforeend", ' <a href="plan.html">See plans</a>');
       }
       setBusy(button, true, "Drafting… (up to a minute)");
+      const startedAt = new Date(Date.now() - 5000).toISOString();
       try {
-        const out = await callWorkflow("draft_outreach", { lead_id: id, event_id: lead.event_id || null, channel, language, ...(ask ? { ask } : {}), ...(askInfo.package_id ? { package_id: askInfo.package_id } : {}) }, society);
-        await saveDraftDetails(out.draft_id, lead, channel, language, askInfo);
+        const out = await callWorkflow("draft_outreach", { lead_id: id, event_id: lead.event_id || null, channel, language,
+          ...(ask ? { ask } : {}), ...(askInfo.package_id ? { package_id: askInfo.package_id } : {}),
+          ...(message_type ? { message_type } : {}), ...(detail ? { detail } : {}) }, society);
+        // n8n may switch the channel (a phone-only lead always gets WhatsApp), so save what it actually wrote.
+        await saveDraftDetails(out.draft_id, lead, out.channel || channel, out.language || language, askInfo);
         await refreshUsage(society);
         location.href = "approvals.html" + (out.draft_id ? "#d-" + out.draft_id : "");
       } catch (err) {
         setBusy(button, false);
-        showRetry(box, friendlyError(err), () => draftWithAI(id, button));
+        // If the draft was saved but the answer got lost (slow network), open it instead of writing a second one.
+        showRetry(box, friendlyError(err), async () => {
+          const { data } = await sb.from("drafts").select("id").eq("lead_id", id).gte("created_at", startedAt).order("created_at", { ascending: false }).limit(1);
+          if (data && data.length) return (location.href = "approvals.html#d-" + data[0].id);
+          draftWithAI(id, button);
+        });
         box.insertAdjacentHTML("beforeend", ` <button class="btn small ghost" data-act="write" data-id="${id}">Write it myself</button>`);
       }
     }
