@@ -120,7 +120,7 @@
       if (!rows.length) { $("list").innerHTML = '<p class="empty">No leads match your search.</p>'; return; }
       $("list").innerHTML = rows.map(x => {
         const drafts = draftsByLead[x.id] || [];
-        const open = drafts.find(dr => dr.status === "pending" || dr.status === "approved");
+        const open = drafts.find(dr => ["pending", "approved", "sending", "send_unknown"].includes(dr.status));
         const who = [x.contact_name && (x.contact_designation ? `${x.contact_name} (${x.contact_designation})` : x.contact_name), x.contact_email, x.contact_phone].filter(Boolean).join(" · ");
         return `<div class="item" id="lead-${x.id}">
           <div class="item-head"><strong>${escapeHtml(x.company)}</strong><span class="pill ${x.status}">${LEAD_STATUS[x.status]}</span></div>
@@ -161,7 +161,7 @@
             <div class="btn-row"><button class="btn small" data-act="draft" data-id="${x.id}">Write draft with AI</button><button class="btn small ghost" data-act="write" data-id="${x.id}">Write it myself</button><button class="linklike" data-act="draft-close" data-id="${x.id}">Cancel</button></div>
           </div>
           <div class="btn-row main-acts">
-            ${open ? `<a class="btn small ghost" href="approvals.html#d-${open.id}">${open.status === "pending" ? "Draft waiting for approval" : "Approved draft ready"}</a>`
+            ${open ? `<a class="btn small ghost" href="approvals.html#d-${open.id}">${{ pending: "Draft waiting for approval", sending: "Email being sent", send_unknown: "Email needs a check" }[open.status] || "Approved draft ready"}</a>`
                    : `<button class="btn small" data-act="draft-open" data-id="${x.id}">Draft with AI</button>`}
             <button class="btn small ghost" data-act="write" data-id="${x.id}">Write it myself</button>
             ${isPresident(society) ? `<button class="linklike" data-act="delete" data-id="${x.id}">Delete</button>` : ""}

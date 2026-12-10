@@ -103,7 +103,7 @@ const LEAD_STATUS = {
   wants_call: "Wants a call", needs_human: "Needs a human", declined: "Declined",
 };
 const REPLY_LABEL = { interested: "Interested", declined: "Declined", wants_call: "Wants a call", needs_human: "Needs a human" };
-const DRAFT_STATUS = { pending: "Waiting for approval", approved: "Approved", rejected: "Rejected", sent: "Sent" };
+const DRAFT_STATUS = { pending: "Waiting for approval", approved: "Approved", rejected: "Rejected", sent: "Sent", sending: "Sending…", send_unknown: "Needs a check" };
 // New AI outputs (10 Dec): message types, languages and the reply reader's stage / sentiment.
 const MESSAGE_TYPE = { first_pitch: "First pitch", follow_up: "Follow-up", thank_you: "Thank-you", renewal: "Renewal (sponsored before)", in_kind: "In-kind ask (food, products, venue)" };
 const LANGUAGE_LABEL = { english: "English", roman_urdu: "Roman Urdu", mixed: "English + Roman Urdu", urdu: "Urdu (اردو)" };
@@ -422,7 +422,9 @@ async function callWorkflow(name, payload, society, { timeoutMs = 90000 } = {}) 
     if (res.status === 401 || res.status === 403) fail("Your sign-in has expired. Sign in again to continue.", `HTTP ${res.status}`, !alreadyLogged, { status: res.status });
     if (m && String(m).startsWith("PLAN_LIMIT: ")) fail(String(m).replace("PLAN_LIMIT: ", ""), m, false, { status: res.status });
     fail(m && String(m).length < 200 ? String(m) : `${label} had a problem. Nothing was lost. Try again in a minute.`,
-         `HTTP ${res.status}: ${m || "no message"}`, !alreadyLogged, { status: res.status, serverMessage: m ? String(m) : "" });
+         `HTTP ${res.status}: ${m || "no message"}`, !alreadyLogged,
+         // outcome/ref: workflow 7 (P0-8) says whether an email was definitely not sent, or may have gone out.
+         { status: res.status, serverMessage: m ? String(m) : "", outcome: body && typeof body.outcome === "string" ? body.outcome : "", ref: body && typeof body.ref === "string" ? body.ref : "" });
   }
   if (!body) fail(`${label} sent back an empty answer. Try again.`, `HTTP ${res.status}: empty or non-JSON body`);
   return body;
