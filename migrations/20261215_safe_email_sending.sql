@@ -395,9 +395,14 @@ returns text
 language plpgsql volatile security definer set search_path = public as $$
 declare a public.send_attempts; d public.drafts; v_draft uuid; v_acc text[]; v_rej text[];
         v_to_acc boolean; v_cc_acc boolean; v_any_acc boolean; v_positive boolean; v_evidence boolean := false;
-        v_downgraded boolean := false; v_token text;
+        v_downgraded boolean := false; v_token text; v_raw_positive boolean;
 begin
   if p_outcome is null or p_outcome not in ('sent', 'not_sent', 'unknown') then raise exception 'Unknown outcome.'; end if;
+  -- Finding B fix: judge "any sign the server accepted it" from the RAW values, before any cleaning below,
+  -- so a malformed accepted address or message id can never turn a send into 'not_sent' (which allows a retry).
+  v_raw_positive := exists (select 1 from unnest(coalesce(p_accepted, '{}'::text[])) x where coalesce(btrim(x), '') <> '')
+                    or coalesce(btrim(p_message_id), '') <> ''
+                    or coalesce(p_smtp_code between 200 and 299, false);
   -- Never fail on a malformed SMTP detail (that would leave an accepted email unrecorded): drop it instead.
   if p_smtp_code is not null and p_smtp_code not between 200 and 599 then p_smtp_code := null; end if;
   if p_message_id is not null and (length(p_message_id) > 300 or p_message_id !~ '^<[^<>[:space:]]+@[^<>[:space:]]+>$') then p_message_id := null; end if;
@@ -414,7 +419,7 @@ begin
   v_cc_acc  := case when a.cc is null then null else a.cc = any (coalesce(v_acc, '{}')) end;
   v_any_acc := coalesce(cardinality(v_acc), 0) > 0;
   -- Anything suggesting the server took the message for at least one recipient
-  v_positive := v_any_acc or p_message_id is not null or coalesce(p_smtp_code between 200 and 299, false);
+  v_positive := v_raw_positive or v_any_acc or p_message_id is not null or coalesce(p_smtp_code between 200 and 299, false);
 
   if p_outcome = 'sent' then
     v_evidence := coalesce(p_smtp_code between 200 and 299, false) and p_message_id is not null and coalesce(v_to_acc, false);
