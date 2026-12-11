@@ -28,6 +28,8 @@
 --   * Manual "Mark as sent" for an EMAIL is refused while test mode is on (only the desk Gmail may receive test
 --     email) and needs the approved recipient snapshot (no fallback to the company's current address).
 --   * Privileges stated and checked for every role, table and function (see the safety net at the end).
+--   * 11 Dec targeted patch (finding B): finish_draft_send judges "any sign of acceptance" from the RAW accepted list,
+--     message id and code BEFORE cleaning, so a malformed accepted address or message id can never produce 'not_sent'.
 
 begin;
 
