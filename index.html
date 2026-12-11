@@ -159,7 +159,8 @@
         <div class="card plan pro reveal d1">
           <span class="badge tag">For full teams</span>
           <h3>Pro</h3>
-          <div class="price" id="pro-price">Rs ___ / month</div>
+          <div class="price" id="pro-price">Rs 2,500/month</div>
+          <div class="price-note" id="pro-price-note">Pilot Price</div>
           <ul>
             <li>Unlimited events and drafts</li>
             <li>Unlimited team: members draft, the president or approvers approve</li>
@@ -168,7 +169,7 @@
           <a class="btn block" href="signup.html">Start free, upgrade any time</a>
         </div>
       </div>
-      <p class="fineprint" style="text-align:center;margin-top:16px">During the pilot no payment is taken: upgrading switches your plan in test mode.</p>
+      <p class="fineprint" style="text-align:center;margin-top:16px">Pilot price: Rs 2,500/month is based on our running costs and hasn't been tested with societies yet, so it may change. During the pilot no payment is taken: upgrading switches your plan in test mode.</p>
     </section>
 
     <section class="block" id="faq">
@@ -206,7 +207,8 @@
   <script src="config.js"></script>
   <script src="lib.js"></script>
   <script>
-    document.getElementById("pro-price").textContent = cfg.PRO_PRICE_LABEL || "Rs ___ / month";
+    if (cfg.PRO_PRICE_LABEL) document.getElementById("pro-price").textContent = cfg.PRO_PRICE_LABEL;
+    if (cfg.PRO_PRICE_NOTE) document.getElementById("pro-price-note").textContent = cfg.PRO_PRICE_NOTE;
     currentSession().then(s => {
       if (s) {
         document.getElementById("nav").innerHTML = '<a class="btn small" href="app.html">Open your desk</a>';

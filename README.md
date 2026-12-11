@@ -203,7 +203,7 @@ president can approve or reject a draft, an edited approved draft goes back to p
 themselves president, and only `app_admins` users get rows from `admin_overview()`.
 
 ## Notes for the next days
-- **Price:** `PRO_PRICE_LABEL` in `config.js` shows `Rs ___ / month` until A11 numbers are measured. Set it by Friday.
+- **Price:** `PRO_PRICE_LABEL` in `config.js` is `Rs 2,500/month`, shown with `PRO_PRICE_NOTE` "Pilot Price". Provisional: cost-based (P0-5), not validated with societies.
 - **Embeddings:** `doc_chunks.embedding` is sized 1536 (OpenAI text-embedding-3-small). If the course embedding
 model   uses another size, change `vector(1536)` in two places before indexing anything.
 - **n8n:** use the `service_role` key in the Supabase credential. Every webhook must still check the caller's
