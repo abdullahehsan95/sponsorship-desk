@@ -311,8 +311,9 @@
       box.textContent = `The AI will write as: ${society.name}${t ? " · " + t : ""}${a ? " · \u201c" + a + "\u201d" : ""} · using ${deck}.`;
       box.hidden = false;
     }
-    qsType.addEventListener("change", qsContext);
-    qsAboutText.addEventListener("input", qsContext);
+    const qsAboutEdited = () => { qsContext(); const m = document.getElementById("qs3-msg"); if (/type of society|short sentence/.test(m.textContent)) show(m, ""); };
+    qsType.addEventListener("change", qsAboutEdited);
+    qsAboutText.addEventListener("input", qsAboutEdited);
     document.getElementById("qs-file-limit").textContent = `Up to ${UPLOAD_MAX_MB} MB. PowerPoint? Save it as a PDF first.`;
 
     document.getElementById("qs1-go").addEventListener("click", async e => {
