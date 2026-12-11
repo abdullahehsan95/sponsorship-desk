@@ -54,11 +54,12 @@
         <p class="meta" style="margin-top:-6px">Three steps. You can fill in the rest of your society's details later; it only makes drafts better.</p>
         <ol class="qs" id="qs">
           <li id="qs1">
-            <div class="qs-head"><span class="qs-num">1</span><div><strong>Upload your sponsorship deck</strong><div class="meta" id="qs1-sub">PDF, Word or PowerPoint. The AI writes only from your own deck.</div></div></div>
+            <div class="qs-head"><span class="qs-num">1</span><div><strong>Upload your sponsorship deck</strong><div class="meta" id="qs1-sub">PDF, Word or text file. The AI writes only from your own deck.</div></div></div>
             <div class="qs-body">
-              <input id="qs-file" type="file" accept=".pdf,.docx,.pptx,.txt" aria-label="Choose your deck">
+              <input id="qs-file" type="file" accept=".pdf,.docx,.txt" aria-label="Choose your deck">
+              <div class="meta" id="qs-file-limit"></div>
               <div id="qs1-msg" class="notice" hidden></div>
-              <div class="btn-row"><button class="btn" id="qs1-go" type="button">Upload and read it</button><button class="linklike" id="qs1-skip" type="button">I don't have a deck yet</button></div>
+              <div class="btn-row"><button class="btn" id="qs1-go" type="button">Upload and read it</button><button class="linklike" id="qs1-skip" type="button">Continue without a deck</button></div>
             </div>
           </li>
           <li id="qs2">
@@ -83,6 +84,14 @@
                 <div class="field"><label for="qs-channel">Send by</label><select id="qs-channel"><option value="email">Email</option><option value="whatsapp">WhatsApp</option></select></div>
                 <div class="field"><label for="qs-lang">Language</label><select id="qs-lang"><option value="english">English</option><option value="roman_urdu">Roman Urdu</option><option value="mixed">Mix of both</option></select></div>
               </div>
+              <div id="qs-about" class="qs-about">
+                <p class="meta" style="margin:0 0 6px"><strong>About your society</strong> · so the AI never has to guess what you do</p>
+                <div class="row2">
+                  <div class="field"><label for="qs-type">Type of society</label><select id="qs-type"><option value="">Choose one</option></select></div>
+                  <div class="field"><label for="qs-about-text">What does your society do?</label><input id="qs-about-text" maxlength="300" placeholder="e.g. We make short films and run an annual film festival"></div>
+                </div>
+              </div>
+              <div id="qs-context" class="notice info" hidden></div>
               <div id="qs3-msg" class="notice" hidden></div>
               <button class="btn" id="qs3-go" type="button">Write my first draft</button>
               <div id="qs-draft" hidden></div>
@@ -196,7 +205,7 @@
     async function loadDashboard() {
       const sid = society.id;
       const [profile, events, files, leads, drafts, replies, members, pk] = await Promise.all([
-        sb.from("society_profile").select("society_id").eq("society_id", sid).maybeSingle(),
+        sb.from("society_profile").select("*").eq("society_id", sid).maybeSingle(),
         sb.from("events").select("id", { count: "exact", head: true }).eq("society_id", sid),
         sb.from("uploaded_files").select("id", { count: "exact", head: true }).eq("society_id", sid),
         sb.from("leads").select("status").eq("society_id", sid),
@@ -205,9 +214,11 @@
         sb.from("members").select("user_id", { count: "exact", head: true }).eq("society_id", sid),
         sb.from("packages").select("id", { count: "exact", head: true }).eq("society_id", sid),
       ]);
+      // OI-1: "deck done" means the AI has READ a deck (passages exist), not just that a file row exists.
+      const chunks = !(drafts.data || []).length ? await sb.from("doc_chunks").select("id", { count: "exact", head: true }).eq("society_id", sid) : { count: 0 };
       const leadRows = leads.data || [], draftRows = drafts.data || [];
       const firstRun = draftRows.length === 0;
-      quickStart(firstRun, { deck: (files.count || 0) > 0, leads: leadRows.length });
+      quickStart(firstRun, { deckRead: !chunks.error && (chunks.count || 0) > 0, deckFiles: files.count || 0, leads: leadRows.length, profile: profile.data || {} });
       const steps = [
         [!!profile.data, "setup.html", "Tell us about your society", "Tone, past sponsors and your society's email (CC'd on every email the desk sends)."],
         [(events.count || 0) > 0, "#event-form", "Add your event", "Dates, audience and goal, so drafts quote real numbers."],
@@ -249,19 +260,25 @@
     }
 
     // ---------------- Quick start: deck, one company, first draft ----------------
-    let qsLead = null, qsSkipDeck = false;
+    // OI-1 (External User 01, 11 Dec): a failed upload must never tick step 1; "uploaded" and "read" are separate;
+    // with no deck the person is told so; and the AI is told what the society is, so it never guesses from the name.
+    let qsLead = null, qsSkipDeck = false, qsProfile = {}, qsDeckRead = false, qsDeckFiles = 0;
     function quickStart(show, state) {
       const q = document.getElementById("quick");
       q.hidden = !show;
       if (!show) return;
+      qsProfile = state.profile || {}; qsDeckRead = !!state.deckRead; qsDeckFiles = state.deckFiles || 0;
       qsSkipDeck = qsSkipDeck || localStorage.getItem("sd-qs-skip-deck") === society.id;
-      const deckDone = state.deck || qsSkipDeck, leadDone = state.leads > 0 || !!qsLead;
+      const deckDone = qsDeckRead || qsSkipDeck, leadDone = state.leads > 0 || !!qsLead;
       const mark = (n, done, active) => { const li = document.getElementById("qs" + n); li.classList.toggle("done", done); li.classList.toggle("active", active); };
       mark(1, deckDone, !deckDone);
       mark(2, leadDone, deckDone && !leadDone);
       mark(3, false, deckDone && leadDone);
-      if (state.deck) document.getElementById("qs1-sub").textContent = "Done. The AI will quote your deck.";
-      else if (qsSkipDeck) document.getElementById("qs1-sub").innerHTML = 'Skipped. Drafts use what you tell us; <a href="deck.html">upload a deck</a> any time.';
+      const sub1 = document.getElementById("qs1-sub");
+      if (qsDeckRead) sub1.textContent = "Done. The AI has read your deck and will quote it.";
+      else if (qsSkipDeck && qsDeckFiles) sub1.innerHTML = 'No deck the AI can use yet: your file was uploaded but not read. <a href="deck.html">Try reading it again</a>.';
+      else if (qsSkipDeck) sub1.innerHTML = 'No deck: drafts use only what you tell us. <a href="deck.html">Upload a deck</a> any time.';
+      qsAboutFill();
       if (leadDone && !qsLead) sb.from("leads").select("id, company, contact_name, contact_email, contact_phone, event_id").eq("society_id", society.id)
         .order("created_at", { ascending: false }).limit(1).then(({ data }) => { qsLead = data && data[0]; qsLeadText(); });
       qsLeadText();
@@ -274,23 +291,55 @@
     }
     const qsRefresh = () => loadDashboard().catch(() => {});
 
+    // "About your society": saved in society_profile (society_type, about). Before migration 20261216 the database
+    // can't store them, so they are kept in this browser and sent with the draft request instead.
+    const qsType = document.getElementById("qs-type"), qsAboutText = document.getElementById("qs-about-text");
+    qsType.insertAdjacentHTML("beforeend", Object.entries(SOCIETY_TYPES).map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`).join(""));
+    let qsAboutFilled = false;
+    function qsAboutFill() {
+      if (qsAboutFilled) return qsContext();
+      qsAboutFilled = true;
+      let local = {}; try { local = JSON.parse(localStorage.getItem("sd-about:" + society.id) || "{}"); } catch (e) {}
+      qsType.value = qsProfile.society_type || local.society_type || "";
+      qsAboutText.value = qsProfile.about || local.about || "";
+      qsContext();
+    }
+    function qsContext() {
+      const box = document.getElementById("qs-context");
+      const t = SOCIETY_TYPES[qsType.value], a = qsAboutText.value.trim();
+      const deck = qsDeckRead ? "your deck" : "no deck, so the draft will only use what you've told us here";
+      box.textContent = `The AI will write as: ${society.name}${t ? " · " + t : ""}${a ? " · \u201c" + a + "\u201d" : ""} · using ${deck}.`;
+      box.hidden = false;
+    }
+    qsType.addEventListener("change", qsContext);
+    qsAboutText.addEventListener("input", qsContext);
+    document.getElementById("qs-file-limit").textContent = `Up to ${UPLOAD_MAX_MB} MB. PowerPoint? Save it as a PDF first.`;
+
     document.getElementById("qs1-go").addEventListener("click", async e => {
       const f = document.getElementById("qs-file").files[0], box = document.getElementById("qs1-msg");
       if (!f) return show(box, "Choose your deck first.");
-      const b = e.currentTarget; setBusy(b, true, "Uploading…");
+      const b = e.currentTarget;
+      setBusy(b, true, "Uploading… (1 of 2)");
+      let row;
       try {
-        const row = await uploadFile(society, f, "deck");
-        setBusy(b, true, "Reading your deck… (under a minute)");
-        await indexFile(society, row);
-        show(box, "Read. The AI can now quote your deck.", "ok");
+        row = await uploadFile(society, f, "deck", { readable: true });
       } catch (err) {
-        // The file is saved even if reading failed; drafting still works, and Deck & packages can retry.
-        show(box, (err.friendly || friendlyError(err)) + " You can carry on and retry reading it later on the Deck & packages page.", "warn");
-        qsSkipDeck = true;
+        // Nothing was uploaded: say so, and keep step 1 open (never ticked).
+        setBusy(b, false);
+        return show(box, "Not uploaded. " + (err.friendly || friendlyError(err)) + " Or tap \u201cContinue without a deck\u201d.", "error");
+      }
+      try {
+        setBusy(b, true, "Uploaded. Reading your deck… (2 of 2, under a minute)");
+        await indexFile(society, row);
+        show(box, `Uploaded and read. The AI can now quote \u201c${f.name}\u201d.`, "ok");
+        qsDeckRead = true;
+      } catch (err) {
+        // The file IS stored, but the AI can't use it until it is read.
+        show(box, `\u201c${f.name}\u201d was uploaded, but the AI couldn't read it: ${err.friendly || friendlyError(err)} Try again on the Deck & packages page, or tap \u201cContinue without a deck\u201d.`, "warn");
       }
       setBusy(b, false); qsRefresh();
     });
-    document.getElementById("qs1-skip").addEventListener("click", () => { qsSkipDeck = true; localStorage.setItem("sd-qs-skip-deck", society.id); qsRefresh(); });
+    document.getElementById("qs1-skip").addEventListener("click", () => { qsSkipDeck = true; localStorage.setItem("sd-qs-skip-deck", society.id); show(document.getElementById("qs1-msg"), ""); qsRefresh(); });
     document.getElementById("qs2-go").addEventListener("click", async e => {
       const box = document.getElementById("qs2-msg"), v = id => document.getElementById(id).value.trim();
       const company = v("qs-company"), email = v("qs-email").toLowerCase(), phone = normalisePhone(v("qs-phone"));
@@ -307,11 +356,22 @@
     document.getElementById("qs3-go").addEventListener("click", async e => {
       const box = document.getElementById("qs3-msg");
       if (!qsLead) return show(box, "Add a company first.");
+      const society_type = qsType.value, about = qsAboutText.value.trim();
+      if (!society_type) { qsType.focus(); return show(box, "Choose what type of society you are, so the AI doesn't have to guess."); }
+      if (about.length < 10) { qsAboutText.focus(); return show(box, "Write one short sentence on what your society does (for example, \u201cWe make short films and run a film festival\u201d)."); }
       const channel = document.getElementById("qs-channel").value, language = document.getElementById("qs-lang").value;
-      const b = e.currentTarget; setBusy(b, true, "Writing your draft… (up to a minute)");
+      const b = e.currentTarget;
+      if (society_type !== qsProfile.society_type || about !== qsProfile.about) {
+        setBusy(b, true, "Saving…");
+        try { localStorage.setItem("sd-about:" + society.id, JSON.stringify({ society_type, about })); } catch (x) {}
+        try { await saveProfile({ society_id: society.id, society_type, about, updated_at: new Date().toISOString() }); qsProfile.society_type = society_type; qsProfile.about = about; }
+        catch (err) { setBusy(b, false); return showRetry(box, friendlyError(err), () => b.click()); }
+        setBusy(b, false);
+      }
+      setBusy(b, true, "Writing your draft… (up to a minute)");
       const t0 = Date.now();
       try {
-        const out = await callWorkflow("draft_outreach", { lead_id: qsLead.id, event_id: qsLead.event_id || null, channel, language }, society);
+        const out = await callWorkflow("draft_outreach", { lead_id: qsLead.id, event_id: qsLead.event_id || null, channel, language, society_about: { type: society_type, about } }, society);
         if (out.draft_id) await sb.from("drafts").update({ channel, language, to_name: qsLead.contact_name || null,
           to_phone: channel === "whatsapp" ? qsLead.contact_phone : null, to_email: channel === "email" ? qsLead.contact_email : null }).eq("id", out.draft_id).then(() => {}, () => {});
         const { data: d } = await sb.from("drafts").select("id, subject, body").eq("id", out.draft_id).maybeSingle();

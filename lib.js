@@ -31,7 +31,7 @@ function friendlyError(err) {
   if (/row-level security/i.test(msg)) return "You don't have permission to do that for this society.";
   if (/JWT expired|invalid JWT|not authenticated/i.test(msg)) return "Your sign-in has expired. Sign in again to continue.";
   if (/duplicate key/i.test(msg)) return "That's already saved.";
-  if (/exceeded the maximum allowed size|Payload too large/i.test(msg)) return "That file is too large. Use a file under 10 MB.";
+  if (/exceeded the maximum allowed size|Payload too large/i.test(msg)) return "That file is too large for our storage, so it was not uploaded. Make the PDF smaller and try again.";
   // Messages our own database functions raise are already written for customers.
   if (/^(Only |That |This |Hand |Sign in|Change the plan|A sent draft|You are already|Use "Make|Unknown plan)/.test(msg)) return msg;
   return "Something went wrong on our side. Please try again. If it keeps happening, tell us what you were doing.";
@@ -379,6 +379,17 @@ function waLink(phone, text) {
 
 // POST to an n8n webhook with the user's sign-in token. Returns the JSON reply.
 // Throws an error whose .friendly is safe to show the customer.
+// OI-1: every draft request carries what the society told us about itself (type + one line), from the quick start
+// or Set-up, so drafts from the Leads page get it too. Workflow 1 prefers the saved profile and uses this as a fallback.
+function withSocietyAbout(name, payload, society) {
+  if (name !== "draft_outreach" || (payload && payload.society_about)) return payload;
+  try {
+    const l = JSON.parse(localStorage.getItem("sd-about:" + society.id) || "null");
+    if (l && (l.society_type || l.about)) return Object.assign({}, payload, { society_about: { type: l.society_type || null, about: l.about || null } });
+  } catch (e) {}
+  return payload;
+}
+
 async function callWorkflow(name, payload, society, { timeoutMs = 90000 } = {}) {
   const label = WORKFLOW_LABEL[name] || "The AI";
   const url = (cfg.N8N || {})[name];
@@ -401,7 +412,7 @@ async function callWorkflow(name, payload, society, { timeoutMs = 90000 } = {}) 
     res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify({ society_id: society.id, ...payload }),
+      body: JSON.stringify({ society_id: society.id, ...withSocietyAbout(name, payload, society) }),
       signal: ctrl.signal,
     });
   } catch (err) {
@@ -467,22 +478,50 @@ const UPLOAD_TYPES = {
 };
 const UPLOAD_EXT = /\.(pdf|docx|pptx|txt)$/i;
 const FILE_KIND = { deck: "Sponsorship deck", package: "Sponsorship packages", past_email: "Past email or letter", event_doc: "Event document", other: "Other" };
+// Upload limit in MB (config.js UPLOAD_MAX_MB, default 10). OI-1: the message must say clearly that nothing was uploaded.
+const UPLOAD_MAX_MB = Number((window.APP_CONFIG || {}).UPLOAD_MAX_MB) || 10;
+const COMPRESS_TIP = "To make a PDF smaller: in PowerPoint or Word use File > Export > PDF and choose \"Minimum size\"; on a Mac open it in Preview > File > Export > Quartz Filter \"Reduce File Size\"; or use any free online PDF compressor.";
 
 // Uploads one file and records it. Returns the uploaded_files row. Throws friendly errors.
-async function uploadFile(society, file, kind) {
-  const bad = m => { const e = new Error(m); e.friendly = m; return e; };
+// Every error thrown here means the file was NOT uploaded (err.stage = "upload"), so callers can say so plainly.
+// opts.readable: refuse PowerPoint up front, because workflow 2 can't read it yet (OI-3).
+async function uploadFile(society, file, kind, opts = {}) {
+  const bad = m => { const e = new Error(m); e.friendly = m; e.stage = "upload"; return e; };
   if (!UPLOAD_EXT.test(file.name) && !UPLOAD_TYPES[file.type]) throw bad(`"${file.name}" isn't a PDF, Word, PowerPoint or text file.`);
-  if (file.size > 10 * 1024 * 1024) throw bad(`"${file.name}" is larger than 10 MB. Compress it or split it, then try again.`);
-  if (file.size === 0) throw bad(`"${file.name}" is empty.`);
+  if (opts.readable && /\.pptx$/i.test(file.name)) throw bad(`The AI can't read PowerPoint files yet, so "${file.name}" was not uploaded. In PowerPoint use File > Save As > PDF, then upload the PDF.`);
+  if (file.size > UPLOAD_MAX_MB * 1024 * 1024) throw bad(`"${file.name}" is ${(file.size / 1048576).toFixed(1)} MB, over the ${UPLOAD_MAX_MB} MB limit, so it was not uploaded. ${COMPRESS_TIP}`);
+  if (file.size === 0) throw bad(`"${file.name}" is empty, so it was not uploaded.`);
   const safe = file.name.replace(/[^\w.\-]+/g, "_").slice(-80);
   const path = `${society.id}/${Date.now()}-${safe}`;
   const up = await sb.storage.from("society-files").upload(path, file, { contentType: file.type || undefined, upsert: false });
-  if (up.error) throw up.error;
+  if (up.error) { up.error.stage = "upload"; throw up.error; }
   const { data, error } = await sb.from("uploaded_files")
     .insert({ society_id: society.id, storage_path: path, file_name: file.name, kind })
     .select().single();
-  if (error) throw error;
+  if (error) { error.stage = "upload"; throw error; }
   return data;
+}
+
+// What kind of society this is (OI-1). Stored in society_profile.society_type (migration 20261216).
+const SOCIETY_TYPES = {
+  arts_culture: "Arts and culture", business_finance: "Business and finance", community_service: "Community service and welfare",
+  debating_literary: "Debating and literary", film_media: "Film and media", music_performing: "Music, dance and drama",
+  religious: "Religious", science_tech: "Science and technology", sports: "Sports", other: "Other",
+};
+const PROFILE_NEW_FIELDS = ["society_type", "about"];
+
+// Saves the society profile. Before migration 20261216 runs, the database has no society_type / about columns:
+// then the rest of the profile is saved without them, and { saved_about: false } tells the caller.
+async function saveProfile(row) {
+  let { error } = await sb.from("society_profile").upsert(row);
+  if (!error) return { saved_about: true };
+  const missingCol = error.code === "PGRST204" || error.code === "42703" || /society_type|about/.test(String(error.message || ""));
+  if (!missingCol) throw error;
+  const rest = Object.assign({}, row);
+  PROFILE_NEW_FIELDS.forEach(k => delete rest[k]);
+  ({ error } = await sb.from("society_profile").upsert(rest));
+  if (error) throw error;
+  return { saved_about: false };
 }
 
 // Asks n8n to read a stored file into the knowledge base. Throws friendly errors.

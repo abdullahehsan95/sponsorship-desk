@@ -46,7 +46,7 @@
                 <select id="kind"></select>
               </div>
               <input id="file" type="file" multiple accept=".pdf,.docx,.pptx,.txt" aria-label="Choose files">
-              <p class="meta" style="margin:8px 0 0">PDF, Word, PowerPoint or text · up to 10 MB each · private to your society</p>
+              <p class="meta" style="margin:8px 0 0" id="upload-limit">PDF, Word or text · up to 10 MB each · private to your society. PowerPoint is stored but can't be read by the AI yet: save it as a PDF.</p>
             </div>
             <div id="up-msg" class="notice" hidden></div>
             <div class="stack mt" id="files"></div>
@@ -77,6 +77,7 @@
   <script src="config.js"></script>
   <script src="lib.js"></script>
   <script>
+    document.getElementById("upload-limit").textContent = `PDF, Word or text · up to ${UPLOAD_MAX_MB} MB each · private to your society. PowerPoint is stored but can't be read by the AI yet: save it as a PDF.`;
     const $ = id => document.getElementById(id);
     let society, files = [], chunkCount = {};
 
