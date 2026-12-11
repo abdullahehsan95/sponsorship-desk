@@ -43,7 +43,8 @@
         </div>
         <div class="card plan pro" id="pro-card">
           <h3>Pro</h3>
-          <div class="price" id="pro-price"></div>
+          <div class="price" id="pro-price">Rs 2,500/month</div>
+          <div class="price-note" id="pro-price-note">Pilot Price</div>
           <ul>
             <li>Unlimited events and drafts</li>
             <li>Unlimited team: members draft, approvers approve</li>
@@ -52,7 +53,7 @@
           <div id="pro-action"></div>
         </div>
       </div>
-      <p class="fineprint mt">Pilot: no payment is taken. Upgrading switches your plan in test mode, and you can switch back any time.</p>
+      <p class="fineprint mt">Pilot price: Rs 2,500/month is based on our running costs and hasn't been tested with societies yet, so it may change. During the pilot no payment is taken: upgrading switches your plan in test mode, and you can switch back any time.</p>
     </div>
   </main>
 
@@ -62,7 +63,8 @@
   <script>
     const $ = id => document.getElementById(id);
     let society;
-    $("pro-price").textContent = cfg.PRO_PRICE_LABEL || "Rs ___ / month";
+    if (cfg.PRO_PRICE_LABEL) $("pro-price").textContent = cfg.PRO_PRICE_LABEL;
+    if (cfg.PRO_PRICE_NOTE) $("pro-price-note").textContent = cfg.PRO_PRICE_NOTE;
 
     function render(u) {
       const pro = u.plan === "pro";
