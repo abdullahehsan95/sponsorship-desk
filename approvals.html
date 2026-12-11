@@ -23,6 +23,7 @@
         <h1>Approvals</h1>
         <p id="intro"></p>
       </div>
+      <div id="paused" class="notice info" hidden>Sending from the desk Gmail is paused right now. You can still copy an approved email or open it in your email app, then press "Mark as sent".</div>
       <div class="filters" id="tabs-status" role="group" aria-label="Draft status"></div>
       <div class="stack" id="list" style="margin-bottom:40px"><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div></div>
     </div>
@@ -36,26 +37,75 @@
     const $ = id => document.getElementById(id);
     let society, drafts = [], tab = "pending";
     const TABS = [["pending", "Waiting"], ["approved", "Ready to send"], ["sent", "Sent"], ["rejected", "Rejected"]];
-    const sendOn = !!(cfg.N8N && cfg.N8N.send_email);
+    const sendConfigured = !!(cfg.N8N && cfg.N8N.send_email);
+    // P0-8: the database says whether desk sending is on (get_send_status). null = the database does not have
+    // P0-8 (older database or rolled back): behave as before.
+    let sendState = null, attempts = {}, isOwner = false;
+    const sendOn = () => sendConfigured && (sendState === null || sendState.sending_enabled === true);
+    // P0-8 v4: test mode counts as ON unless the database explicitly says it is off (also when the database has no
+    // P0-8 yet). While it is on, only the desk Gmail may receive an email, and only through "Send email".
+    const testModeOn = () => !(sendState && sendState.test_mode === false);
+    // The address an email may go to: the recipient the approver approved (P0-8 snapshot). Never the company's
+    // current address as a stand-in. Without P0-8 in the database, the old rule (draft address, else company address).
+    const approvedTo = d => ("approved_to_email" in d) ? (d.approved_to_email || "") : (d.to_email || (d.leads || {}).contact_email || "");
+    let evidence = {};   // latest owner evidence per attempt (P0-8 v4)
+    const SMTP_RESULT = { to_accepted: "the To address was accepted", no_recipient_accepted: "no recipient was accepted",
+      smtp_not_reached: "the send step never reached the mail server", to_rejected_copy_accepted: "the To address was rejected (only the copy was accepted)", unclear: "unclear" };
+    const RELEASABLE = ["no_recipient_accepted", "smtp_not_reached", "to_rejected_copy_accepted"];
+    const LOCKED = ["sending", "send_unknown"];
+    const tabOf = d => LOCKED.includes(d.status) ? "approved" : d.status;   // locked emails stay under "Ready to send"
+    const refOf = a => a ? "SD-" + a.attempt_id.replace(/-/g, "").slice(0, 10).toUpperCase() : "";
 
     async function load() {
       const base = "id, lead_id, subject, body, status, created_at, approved_at, sent_at, leads(company, contact_name, contact_designation, contact_email, contact_phone, status)";
       const build = q => q.eq("society_id", society.id).order("created_at", { ascending: false });
       const full = base + ", channel, language, ask, to_name, to_phone, to_email";
       // message_type and meta come from the 10 Dec migration; older databases fall back to the columns they have.
-      let { data, error } = await build(sb.from("drafts").select(full + ", message_type, meta"));
-      if (error && /column|relationship|schema cache/i.test(error.message || "")) ({ data, error } = await selectWithFallback("drafts", full, base, build));
+      // approved_to_email comes from P0-8 (the address the approver saw); older databases don't have it.
+      const colErr = e => e && /column|relationship|schema cache/i.test(e.message || "");
+      let { data, error } = await build(sb.from("drafts").select(full + ", message_type, meta, approved_to_email"));
+      if (colErr(error)) ({ data, error } = await build(sb.from("drafts").select(full + ", message_type, meta")));
+      if (colErr(error)) ({ data, error } = await selectWithFallback("drafts", full, base, build));
       if (error) return showRetry(msg, friendlyError(error), load);
       drafts = data;
+      await loadSendInfo();
       render();
+    }
+
+    async function loadSendInfo() {
+      const st = await sb.rpc("get_send_status");
+      if (st.error) sendState = (st.error.code === "PGRST202" || st.error.code === "42883" || /could not find the function/i.test(st.error.message || "")) ? null : { sending_enabled: false, test_mode: true };
+      else sendState = (st.data && st.data[0]) || { sending_enabled: false, test_mode: true };
+      attempts = {};
+      const locked = drafts.filter(d => LOCKED.includes(d.status)).map(d => d.id);
+      if (locked.length) {
+        const { data } = await sb.from("send_attempts").select("attempt_id, draft_id, claimed_at, n8n_execution_id, outcome")
+          .in("draft_id", locked).order("claimed_at", { ascending: false });
+        for (const a of data || []) if (!attempts[a.draft_id]) attempts[a.draft_id] = a;
+        evidence = {};
+        const ids = Object.values(attempts).map(a => a.attempt_id);
+        if (ids.length) {
+          const ev = await sb.from("send_owner_evidence").select("attempt_id, recorded_at, n8n_execution_id, n8n_terminal_status, smtp_result")
+            .in("attempt_id", ids).order("recorded_at", { ascending: false });
+          for (const e of ev.data || []) if (!evidence[e.attempt_id]) evidence[e.attempt_id] = e;
+        }
+        const cached = CURRENT_UID && sdCacheGet(CURRENT_UID);
+        isOwner = cached && typeof cached.admin === "boolean" ? cached.admin : (await sb.rpc("is_admin")).data === true;
+      }
+      const paused = sendConfigured && sendState && !sendState.sending_enabled;
+      $("paused").hidden = !paused;
+      $("paused").textContent = testModeOn()
+        ? "Sending from the desk Gmail is paused right now. Test mode is on, so emails can only go to the desk inbox, through \"Send email\". You can still copy the text for checking."
+        : "Sending from the desk Gmail is paused right now. You can still open an approved email in your email app, then press \"Mark as sent\".";
     }
 
     function render() {
       $("tabs-status").innerHTML = TABS.map(([k, label]) => {
-        const n = drafts.filter(d => d.status === k).length;
+        const n = drafts.filter(d => tabOf(d) === k).length;
         return `<button type="button" data-tab="${k}" aria-pressed="${k === tab}">${label}${n ? ` (${n})` : ""}</button>`;
       }).join("");
-      const rows = drafts.filter(d => d.status === tab);
+      // Emails that need a check come first.
+      const rows = drafts.filter(d => tabOf(d) === tab).sort((a, b) => (b.status === "send_unknown") - (a.status === "send_unknown"));
       if (!rows.length) {
         const empty = {
           pending: 'Nothing is waiting for approval. Draft an email from the <a href="leads.html">Leads</a> page.',
@@ -74,7 +124,7 @@
       // Who it's for: what was saved on the draft, else the company's main contact now.
       const toName = d.to_name || lead.contact_name || "";
       const toPhone = d.to_phone || lead.contact_phone || "";
-      const toEmail = d.to_email || lead.contact_email || "";
+      const toEmail = (d.status === "approved" || LOCKED.includes(d.status)) ? approvedTo(d) : (d.to_email || lead.contact_email || "");
       const addr = wa ? toPhone : toEmail;
       const to = addr ? `${toName ? toName + " · " : ""}${addr}` : wa ? "No WhatsApp number for this contact yet" : "No email for this contact yet";
       const chips = [d.message_type && MESSAGE_TYPE[d.message_type], d.language && LANGUAGE_LABEL[d.language], d.ask && "Asking for " + d.ask].filter(Boolean);
@@ -98,13 +148,41 @@
           <button class="btn ghost" data-act="mark">Mark as sent</button>
           <button class="btn ghost" data-act="save">Save changes</button>`;
       } else if (d.status === "approved") {
-        const mailto = lead.contact_email ? `mailto:${encodeURIComponent(lead.contact_email)}?subject=${encodeURIComponent(d.subject || "")}&body=${encodeURIComponent(d.body)}` : "";
+        // P0-8 v4: the only sending routes are "Send email" (database picks the recipient; desk inbox in test mode) and,
+        // outside test mode only, the person's own email app to the APPROVED address, then "Mark as sent".
+        const to = approvedTo(d);
+        const test = testModeOn();
+        const mailto = !test && to ? `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(d.subject || "")}&body=${encodeURIComponent(d.body)}` : "";
+        const canSend = sendOn() && !!to;
         actions = `
-          ${sendOn ? `<button class="btn" data-act="send">Send email</button>` : ""}
-          <button class="btn ${sendOn ? "ghost" : ""}" data-act="copy">Copy email</button>
-          ${mailto ? `<a class="btn ghost" href="${mailto}">Open in email app</a>` : ""}
-          <button class="btn ghost" data-act="mark">Mark as sent</button>
-          <button class="btn ghost" data-act="save">Save changes</button>`;
+          ${canSend ? `<button class="btn" data-act="send">Send email${test ? " (to the desk inbox: test mode)" : ""}</button>` : ""}
+          <button class="btn ${canSend ? "ghost" : ""}" data-act="copy">${test ? "Copy text (for checking only, sends nothing)" : "Copy email"}</button>
+          ${mailto ? `<a class="btn ghost" href="${mailto}" data-role="mailto">Open in email app</a>` : ""}
+          ${test ? "" : `<button class="btn ghost" data-act="mark">Mark as sent</button>`}
+          <button class="btn ghost" data-act="save">Save changes</button>
+          ${test ? `<span class="meta" data-role="test-note">Test mode is on: "Open in email app" and "Mark as sent" are off for emails. Only the desk inbox may receive a test email.</span>` : ""}`;
+      } else if (d.status === "sending") {
+        const a = attempts[d.id];
+        const old = a && Date.now() - new Date(a.claimed_at).getTime() > 10 * 60 * 1000;
+        actions = `<button class="btn ghost" data-act="copy">Copy email</button><button class="btn ghost" data-act="refresh">Check again</button>
+          ${isOwner && old && a.n8n_execution_id ? `<span class="meta">Owner: open n8n run ${escapeHtml(a.n8n_execution_id)} of workflow 7. If it has ended, choose its status:</span>
+            <select data-role="n8n-status" aria-label="Final status of the n8n run"><option value="">Status in n8n…</option><option value="success">Success</option><option value="error">Error</option><option value="crashed">Crashed</option><option value="canceled">Canceled</option></select>
+            <button class="btn small" data-act="mark-unknown">Move to "Needs a check"</button>` : ""}`;
+      } else if (d.status === "send_unknown") {
+        const a = attempts[d.id];
+        const ev = a && evidence[a.attempt_id];
+        const evText = ev ? `<div class="meta" data-role="owner-evidence">Owner's record of n8n run ${escapeHtml(ev.n8n_execution_id)}: it ended "${escapeHtml(ev.n8n_terminal_status)}", and ${escapeHtml(SMTP_RESULT[ev.smtp_result] || ev.smtp_result)} (${fmtDateTime(ev.recorded_at)}).</div>`
+                           : `<div class="meta" data-role="owner-evidence">The owner hasn't recorded what the n8n run shows yet.</div>`;
+        const ownerForm = isOwner && a ? `<span class="meta">Owner: open n8n run ${escapeHtml(a.n8n_execution_id)} of workflow 7 and record what it shows:</span>
+            <select data-role="n8n-status" aria-label="Final status of the n8n run"><option value="">Run status…</option><option value="success">Success</option><option value="error">Error</option><option value="crashed">Crashed</option><option value="canceled">Canceled</option></select>
+            <select data-role="smtp-result" aria-label="What the Send from desk Gmail step shows"><option value="">Send step shows…</option>${Object.entries(SMTP_RESULT).map(([k, v]) => `<option value="${k}">${escapeHtml(v[0].toUpperCase() + v.slice(1))}</option>`).join("")}</select>
+            <button class="btn small" data-act="owner-evidence">Record n8n evidence</button>` : "";
+        actions = evText + (approver
+          ? `<button class="btn" data-act="was-sent">It was sent (I found it in the Sent folder)</button>
+             ${ev && ev.smtp_result === "to_accepted" ? `<button class="btn ghost" data-act="was-sent-owner">It was sent (owner's n8n record)</button>` : ""}
+             ${ev && RELEASABLE.includes(ev.smtp_result) ? `<button class="btn ghost" data-act="not-sent">It wasn't sent</button>`
+               : `<span class="meta">"It wasn't sent" appears once the owner's n8n record shows it wasn't accepted.</span>`}`
+          : `<span class="meta">Waiting for the president or an approver to check whether it went out.</span>`) + ownerForm;
       } else if (d.status === "rejected") {
         actions = `<button class="btn ghost" data-act="reopen">Reopen for editing</button>`;
       } else if (d.status === "sent") {
@@ -116,11 +194,33 @@
         ${waFor}
         <div class="field mt" ${wa ? "hidden" : ""}><label for="s-${d.id}">Subject</label><input id="s-${d.id}" value="${escapeHtml(d.subject || "")}" ${editable ? "" : "readonly"}></div>
         <div class="field ${wa ? "mt" : ""}"><label for="b-${d.id}">${wa ? "WhatsApp message" : "Email"}</label><textarea id="b-${d.id}" rows="${wa ? 7 : 10}" ${urdu ? 'dir="rtl" lang="ur" class="urdu"' : ""} ${editable ? "" : "readonly"}>${escapeHtml(d.body)}</textarea></div>
+        ${lockNote(d)}
         ${aiNotes(d)}
         ${d.status === "approved" ? `<div class="meta">Editing an approved ${wa ? "message" : "email"} sends it back for approval.</div>` : ""}
-        <div class="notice" hidden></div>
+        ${snapshotNote(d, wa)}
+        <div class="notice" data-role="act-box" hidden></div>
         <div class="btn-row">${actions}</div>
       </article>`;
+    }
+
+    // P0-8: desk sending goes only to the address the approver approved. Emails approved before P0-8 have no such
+    // address yet, so they need one more approval before the desk can send them (Mark as sent still works).
+    function snapshotNote(d, wa) {
+      if (wa || d.status !== "approved" || sendState === null || !("approved_to_email" in d)) return "";
+      if (d.approved_to_email) return `<div class="meta">Approved to go to ${escapeHtml(d.approved_to_email)}.</div>`;
+      return `<div class="notice info">This email was approved before the address check was added. ${canApprove(society)
+        ? `To send it from the desk, approve it again. <button class="btn small" data-act="reapprove">Approve again</button>`
+        : "To send it from the desk, ask the president or an approver to approve it again."}</div>`;
+    }
+
+    // P0-8: why a draft is locked, with the reference printed at the bottom of the email.
+    function lockNote(d) {
+      const ref = refOf(attempts[d.id]);
+      if (d.status === "sending") return `<div class="notice info">This email is being sent now${ref ? ` (Ref ${ref})` : ""}. It can't be edited or sent again until that finishes. Check again in a minute.</div>`;
+      if (d.status === "send_unknown") return `<div class="notice warn"><strong>We couldn't confirm whether this email went out.</strong> Don't send it again yet.
+        ${ref ? `Search the desk Gmail's Sent folder for <strong>${ref}</strong>.` : "Search the desk Gmail's Sent folder for this email."}
+        If it's there, choose "It was sent". It can only be released as "not sent" after the owner records what the n8n run shows AND you have searched the Sent folder yourself. Then it can be sent again.</div>`;
+      return "";
     }
 
     // What the AI said about its own draft (saved in drafts.meta on 10 Dec; older drafts have none).
@@ -149,7 +249,7 @@
     async function act(id, action, button) {
       const d = drafts.find(x => x.id === id);
       const el = $("d-" + id);
-      const box = el.querySelector(".notice");
+      const box = el.querySelector("[data-role=act-box]");
       const wa = isWhatsApp(d);
       const subject = wa ? "" : $("s-" + id).value.trim();
       const body = $("b-" + id).value;
@@ -178,18 +278,63 @@
           await update({ status: "rejected" });
         }
         if (action === "reopen") await update({ status: "pending" });
+        if (action === "refresh") { await load(); return; }
+        if (action === "reapprove") {
+          await update({ status: "pending" });
+          await update({ status: "approved" });
+          await load();
+          show(msg, "Approved again. It will go to the address shown on the email.", "ok");
+          return;
+        }
+        if (["was-sent", "was-sent-owner", "not-sent"].includes(action)) {
+          const ref = refOf(attempts[d.id]);
+          const yes = action === "not-sent"
+            ? await sdConfirm({ title: "Release as not sent?", message: `Confirm that YOU searched the desk Gmail's Sent folder${ref ? " for " + ref : ""} just now and it is not there. The owner's n8n record already shows it wasn't accepted. It then goes back to "Approved" and can be sent again.`, confirmLabel: "I checked: it isn't there", danger: true })
+            : await sdConfirm({ title: "Mark as sent?", message: action === "was-sent" ? `Confirm that you found it in the desk Gmail's Sent folder${ref ? " (" + ref + ")" : ""}. It moves to Sent.` : "The owner's record of the n8n run shows the To address was accepted. It moves to Sent.", confirmLabel: "It was sent" });
+          if (!yes) { setBusy(button, false); return; }
+          const folder = { "was-sent": "found", "was-sent-owner": "not_checked", "not-sent": "not_found" }[action];
+          const { error } = await sb.rpc("resolve_uncertain_send", { p_draft: d.id, p_was_sent: action !== "not-sent", p_sent_folder: folder });
+          if (error) throw error;
+          await load();
+          show(msg, action === "not-sent" ? 'Marked as not sent. It\'s back under "Ready to send".' : "Marked as sent.", "ok");
+          return;
+        }
+        if (action === "owner-evidence") {
+          const a = attempts[d.id];
+          const status = el.querySelector('[data-role="n8n-status"]').value;
+          const smtp = el.querySelector('[data-role="smtp-result"]').value;
+          if (!status || !smtp) { setBusy(button, false); return show(box, "Choose the run status and what the send step shows first."); }
+          const { error } = await sb.rpc("record_owner_send_evidence", { p_draft: d.id, p_n8n_execution: a.n8n_execution_id, p_n8n_terminal_status: status, p_smtp_result: smtp });
+          if (error) throw error;
+          await load();
+          show(msg, "n8n evidence recorded.", "ok");
+          return;
+        }
+        if (action === "mark-unknown") {
+          const a = attempts[d.id];
+          const status = el.querySelector('[data-role="n8n-status"]').value;
+          if (!status) { setBusy(button, false); return show(box, "Choose the status the n8n run shows first."); }
+          const { error } = await sb.rpc("mark_send_unknown", { p_draft: d.id, p_n8n_execution: a.n8n_execution_id, p_n8n_final_status: status });
+          if (error) throw error;
+          await load();
+          return;
+        }
         if (action === "copy-number") { await copyText(d.to_phone || (d.leads || {}).contact_phone || "", button); setBusy(button, false); return; }
         if (action === "copy") { await copyText(wa ? body : `Subject: ${subject}\n\n${body}`, button); setBusy(button, false); return; }
         if (action === "mark") {
+          if (!wa && testModeOn()) { setBusy(button, false); return show(box, 'Test mode is on: emails can only go to the desk inbox, using "Send email".'); }
           if (changed) { setBusy(button, false); return show(box, `You've changed this ${wa ? "message" : "email"}. Save it first; it will need approval again.`); }
           if (!(await sdConfirm({ title: wa ? "Mark this message as sent?" : "Mark this email as sent?", message: wa ? "Do this after you've sent it on WhatsApp. The company moves to Contacted." : "Do this after you've sent it from your email app. The company moves to Contacted.", confirmLabel: "Mark as sent" }))) { setBusy(button, false); return; }
           await markSent(d);
         }
         if (action === "send") {
           if (changed) { setBusy(button, false); return show(box, "You've changed this email. Save it first; it will need approval again."); }
-          if (!d.leads || !d.leads.contact_email) { setBusy(button, false); return show(box, "This lead has no email address. Add one on the Leads page."); }
-          if (!(await sdConfirm({ title: "Send this email?", message: `It goes from the shared desk Gmail to ${d.leads.contact_email}. If test mode is on, it goes to the desk inbox instead.`, confirmLabel: "Send email" }))) { setBusy(button, false); return; }
-          const out = await callWorkflow("send_email", { draft_id: id }, society);
+          const to = approvedTo(d);
+          if (!to) { setBusy(button, false); return show(box, "There's no approved address for this email. Approve it again (or add an address on the Leads page first)."); }
+          if (!(await sdConfirm({ title: "Send this email?", message: testModeOn()
+                ? `Test mode is on: it goes ONLY to the desk inbox, marked "would go to ${to}". No company or society receives it.`
+                : `It goes from the shared desk Gmail to ${to}, the address that was approved.`, confirmLabel: "Send email" }))) { setBusy(button, false); return; }
+          const out = await callWorkflow("send_email", { draft_id: id }, society, { timeoutMs: 150000 });
           // n8n marks the draft sent and the lead contacted.
           await load(); tab = "sent"; render();
           show(msg, out.test_mode
@@ -200,54 +345,56 @@
         await load();
         if (action !== "save") {
           const moved = drafts.find(x => x.id === id);
-          if (moved && moved.status !== tab) {
-            show(msg, `Moved to "${TABS.find(t => t[0] === moved.status)[1]}".`, "ok");
+          if (moved && tabOf(moved) !== tab) {
+            show(msg, `Moved to "${TABS.find(t => t[0] === tabOf(moved))[1]}".`, "ok");
             setTimeout(() => show(msg, ""), 3000);
           }
         } else {
           const r = drafts.find(x => x.id === id);
-          if (r && r.status === tab) { const nb = $("d-" + id).querySelector(".notice"); show(nb, "Saved.", "ok"); }
+          if (r && tabOf(r) === tab) { const nb = $("d-" + id).querySelector("[data-role=act-box]"); show(nb, "Saved.", "ok"); }
           else show(msg, "Saved. Because it changed, it's back in Waiting for approval.", "ok");
         }
       } catch (err) {
         setBusy(button, false);
         // Approve, reject, reopen, save and mark-as-sent only change a status, so they are safe to repeat.
-        if (["approve", "reject", "reopen", "save", "mark"].includes(action)) showRetry(box, friendlyError(err), () => act(id, action, button));
+        if (["approve", "reject", "reopen", "save", "mark", "refresh", "reapprove"].includes(action)) showRetry(box, friendlyError(err), () => act(id, action, button));
         else if (action === "send") sendFailed(d, box, err, button);
         else show(box, friendlyError(err));
       }
     }
 
-    // Sending email: workflow 7 refuses a draft that is already marked sent, but it marks it only AFTER the
-    // email has gone. So if we got no answer (connection dropped, timeout) or an unexpected server error, the
-    // email may already be out. Then we never offer "Try again": the person checks first.
+    // P0-8 v4 retry rule. "Try again" ONLY when workflow 7 says, in the reply body, outcome "not_sent" with a
+    // recognised failure category (it says that only after the database confirmed no recipient accepted the email
+    // and released it). HTTP codes are never treated as proof: 500, 502, 503, timeouts, dropped connections, empty or
+    // odd replies all count as "we don't know". Then the page reloads and shows the draft's real status.
+    const NOT_SENT_CATEGORIES = ["mail_login_failed", "recipient_refused", "message_refused", "could_not_connect", "stopped_before_sending"];
     function sendSureNotSent(err) {
-      if (err.noResponse) return false;
-      if ([400, 401, 402, 403, 404, 409, 503].includes(err.status)) return true;     // refused before sending
-      return /couldn't be sent/i.test(err.serverMessage || "");                   // the mail server said no
+      return !err.noResponse && err.outcome === "not_sent" && NOT_SENT_CATEGORIES.includes(err.failureCategory);
     }
-    function sendFailed(d, box, err, button) {
+    async function sendFailed(d, box, err, button) {
       if (sendSureNotSent(err)) return showRetry(box, friendlyError(err), () => act(d.id, "send", button));
-      const said = /was sent/i.test(err.serverMessage || "") ? err.serverMessage + " " : "";
-      show(box, said + "We couldn't confirm whether this email went out. Please don't send it again yet. Tap \"Check status\": if it shows as sent, you're done. If not, look in the Mail record before trying again.", "warn");
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "btn small"; b.textContent = "Check status";
-      b.onclick = async () => {
-        setBusy(b, true, "Checking…");
-        const { data, error } = await sb.from("drafts").select("status, sent_at").eq("id", d.id).maybeSingle();
-        setBusy(b, false);
-        if (error) return sdToast(friendlyError(error), "error");
-        if (data && data.status === "sent") { await load(); tab = "sent"; render(); return sdToast("It was sent. It's under Sent and on the Mail record page."); }
-        sdToast("It isn't marked as sent. Check the Mail record (and the desk inbox in test mode) before sending again.", "warn", { timeout: 12000 });
-      };
-      box.append(" ", b);
-      const a = document.createElement("a"); a.href = "mail.html"; a.className = "btn small ghost"; a.textContent = "Open Mail record";
-      box.append(" ", a);
+      try { await load(); } catch (e) { /* the message below still applies */ }
+      const now = drafts.find(x => x.id === d.id);
+      const ref = now ? refOf(attempts[now.id]) : "";
+      const said = err.serverMessage && err.serverMessage.length < 300 ? err.serverMessage + " " : "";
+      let text;
+      if (!now) text = "We couldn't confirm what happened, and this email is no longer in the list. Reload the page. Don't send it again before checking the desk Gmail's Sent folder.";
+      else if (now.status === "sent") { tab = "sent"; render(); text = "It was sent. It's under Sent and on the Mail record page."; }
+      else if (now.status === "sending") text = `Status now: being sent${ref ? " (Ref " + ref + ")" : ""}. Don't send it again. Check again in a minute.`;
+      else if (now.status === "send_unknown") text = `Status now: needs a check${ref ? " (Ref " + ref + ")" : ""}. Don't send it again; see the note on the email under "Ready to send".`;
+      else if (sendState !== null) text = said + "Status now: still Approved. The database shows no send in progress for it, so it was not handed to the mail server. Check the desk Gmail's Sent folder before pressing Send email again.";
+      else text = said + "We couldn't confirm whether this email went out. Please don't send it again yet. Look in the desk Gmail's Sent folder and the Mail record first.";
+      show(msg, text, "warn");
     }
 
     async function markSent(d) {
-      const { error } = await sb.from("drafts").update({ status: "sent" }).eq("id", d.id);
-      if (error) throw error;
+      // P0-8: "Mark as sent" goes through an audited database function. A database without P0-8 doesn't have it,
+      // so then the draft is updated directly as before.
+      const r = await sb.rpc("mark_draft_sent_manually", { p_draft: d.id });
+      if (r.error && (r.error.code === "PGRST202" || r.error.code === "42883" || /could not find the function/i.test(r.error.message || ""))) {
+        const { error } = await sb.from("drafts").update({ status: "sent" }).eq("id", d.id);
+        if (error) throw error;
+      } else if (r.error) throw r.error;
       if (d.lead_id) {
         const fields = { last_contacted_at: new Date().toISOString() };
         if (!d.leads || d.leads.status === "new") fields.status = "contacted";
@@ -273,7 +420,7 @@
       const want = location.hash.match(/^#d-(.+)$/);
       if (want) {
         const d = drafts.find(x => x.id === want[1]);
-        if (d) { tab = d.status; render(); const el = $("d-" + d.id); el.scrollIntoView({ block: "start" }); el.style.borderColor = "var(--brand)"; }
+        if (d) { tab = tabOf(d); render(); const el = $("d-" + d.id); el.scrollIntoView({ block: "start" }); el.style.borderColor = "var(--brand)"; }
       }
     })();
   </script>

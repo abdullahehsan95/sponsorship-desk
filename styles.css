@@ -230,12 +230,12 @@ a.item:hover, a.card:hover, .grid > .card:hover { transform: translateY(-3px); b
 }
 .badge { background: var(--brand-soft); color: var(--brand); border-color: transparent; margin-right: 6px; }
 .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .85; }
-.pill.contacted, .pill.pending { background: var(--info-bg); color: var(--info-ink); border-color: transparent; }
+.pill.contacted, .pill.pending, .pill.sending { background: var(--info-bg); color: var(--info-ink); border-color: transparent; }
 .pill.interested, .pill.approved, .pill.ok, .pill.sent { background: var(--ok-bg); color: var(--ok-ink); border-color: transparent; }
 .pill.wants_call { background: var(--call-bg); color: var(--call-ink); border-color: transparent; }
-.pill.needs_human, .pill.warn { background: var(--warn-bg); color: var(--warn-ink); border-color: transparent; }
+.pill.needs_human, .pill.warn, .pill.send_unknown { background: var(--warn-bg); color: var(--warn-ink); border-color: transparent; }
 .pill.declined, .pill.rejected, .pill.failed { background: var(--err-bg); color: var(--err-ink); border-color: transparent; }
-.pill.pending::before, .pill.needs_human::before { animation: pulse 1.8s var(--ease) infinite; }
+.pill.pending::before, .pill.needs_human::before, .pill.sending::before, .pill.send_unknown::before { animation: pulse 1.8s var(--ease) infinite; }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 currentColor; } 60% { box-shadow: 0 0 0 5px transparent; } }
 
 /* ---------------------------------------------------------------------
