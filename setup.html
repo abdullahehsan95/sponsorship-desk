@@ -44,6 +44,15 @@
               <input id="s-uni" maxlength="120" value="LUMS">
             </div>
             <div class="field">
+              <label for="s-type">Type of society</label>
+              <select id="s-type"><option value="">Choose one</option></select>
+            </div>
+            <div class="field">
+              <label for="s-about">What does your society do?</label>
+              <textarea id="s-about" rows="2" maxlength="300" placeholder="e.g. We make short films and run FILUMS, an annual student film festival"></textarea>
+              <div class="hint">One or two sentences. The AI uses this to describe you, and never guesses from your name.</div>
+            </div>
+            <div class="field">
               <label for="s-email">Society email <span class="hint">(optional)</span></label>
               <input id="s-email" type="email" inputmode="email" maxlength="200" autocomplete="email" placeholder="e.g. dramaline@lums.edu.pk">
               <div class="hint">Gets a copy (CC) of every email the desk sends for you, so the society keeps its own record.</div>
@@ -134,7 +143,7 @@
               </div>
             </div>
             <div class="field">
-              <label for="s-files">Samples of what you send <span class="hint">(optional: past emails, proposal letters, your deck; PDF, Word, PowerPoint or text, up to 10 MB each)</span></label>
+              <label for="s-files">Samples of what you send <span class="hint" id="s-files-hint">(optional: past emails, proposal letters, your deck; PDF, Word or text, up to 10 MB each. PowerPoint can't be read yet: save it as a PDF)</span></label>
               <input id="s-files" type="file" multiple accept=".pdf,.docx,.pptx,.txt">
               <div class="meta" id="files-note"></div>
             </div>
@@ -165,6 +174,7 @@
   <script src="lib.js"></script>
   <script>
     const msg = document.getElementById("msg");
+    document.getElementById("s-files-hint").textContent = `(optional: past emails, proposal letters, your deck; PDF, Word or text, up to ${UPLOAD_MAX_MB} MB each. PowerPoint can't be read yet: save it as a PDF)`;
     const steps = [...document.querySelectorAll(".step")];
     const nextBtn = document.getElementById("next");
     const backBtn = document.getElementById("back");
@@ -194,6 +204,8 @@
       return {
         society_id: society.id,
         president_name: $("s-pres").value.trim() || null,
+        society_type: $("s-type").value || null,
+        about: $("s-about").value.trim() || null,
         events_planned: num($("s-planned").value),
         funding_types: checked("funding"),
         amount_min: num($("s-min").value),
@@ -245,8 +257,9 @@
         if (error) throw error;
         existingEvent = data; showExistingEvent(); refreshUsage(society);
       }
-      const { error } = await sb.from("society_profile").upsert(profileRow());
-      if (error) throw error;
+      const saved = await saveProfile(profileRow());
+      // Before migration 20261216 the database can't hold type/about yet: keep them in this browser for the quick start.
+      if (!saved.saved_about) try { localStorage.setItem("sd-about:" + society.id, JSON.stringify({ society_type: $("s-type").value, about: $("s-about").value.trim() })); } catch (e) {}
     }
 
     function showExistingEvent() {
@@ -267,6 +280,8 @@
       const files = $("s-files").files;
       $("review").innerHTML = `<dl class="review">
         ${row("Society", [$("s-name").value.trim(), $("s-uni").value.trim(), $("s-email").value.trim()].filter(Boolean).join(", "), 0)}
+        ${row("Type of society", SOCIETY_TYPES[p.society_type] || "", 0)}
+        ${row("What you do", p.about, 0)}
         ${row("President", p.president_name, 0)}
         ${row("Events this year", p.events_planned != null ? String(p.events_planned) : "", 1)}
         ${row("Current event", existingEvent ? existingEvent.name : $("e-name").value.trim(), 1)}
@@ -326,8 +341,8 @@
     backBtn.addEventListener("click", () => { if (step > 0) { step--; render(); } });
     $("s-files").addEventListener("change", () => {
       const fs = [...$("s-files").files];
-      const big = fs.find(f => f.size > 10 * 1024 * 1024);
-      $("files-note").textContent = big ? `"${big.name}" is over 10 MB and can't be uploaded.` : fs.length ? `${fs.length} file(s) will upload when you finish.` : "";
+      const big = fs.find(f => f.size > UPLOAD_MAX_MB * 1024 * 1024);
+      $("files-note").textContent = big ? `"${big.name}" is over ${UPLOAD_MAX_MB} MB and can't be uploaded. ${COMPRESS_TIP}` : fs.length ? `${fs.length} file(s) will upload when you finish.` : "";
     });
 
     // Sample society: clearly labelled, never saved as real unless the person goes on.
@@ -335,6 +350,7 @@
       isSample = true;
       $("sample-banner").hidden = false;
       $("s-pres").value = "Ayesha Khan (sample)";
+      $("s-type").value = "sports"; $("s-about").value = "We run inter-university sports fests and weekly campus leagues (sample).";
       $("s-planned").value = 3;
       if (!existingEvent) {
         $("e-name").value = "Sample Sports Fest 2027";
@@ -351,12 +367,13 @@
     });
     $("clear-sample").addEventListener("click", () => {
       isSample = false; $("sample-banner").hidden = true;
-      ["s-pres", "s-planned", "s-min", "s-max", "s-past", "s-goal", "s-deadline", "s-style"].forEach(id => $(id).value = "");
+      ["s-pres", "s-type", "s-about", "s-planned", "s-min", "s-max", "s-past", "s-goal", "s-deadline", "s-style"].forEach(id => $(id).value = "");
       if (!existingEvent) ["e-name", "e-start", "e-end", "e-aud", "e-budget", "e-venue"].forEach(id => $(id).value = "");
       setChecked("funding", []); setChecked("categories", []);
       document.querySelectorAll('input[name="tone"]').forEach(i => i.checked = false);
     });
 
+    $("s-type").insertAdjacentHTML("beforeend", Object.entries(SOCIETY_TYPES).map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`).join(""));
     (async () => {
       ctx = await boot();
       if (!ctx) return;
@@ -379,6 +396,7 @@
       if (p) {
         isSample = p.is_sample; $("sample-banner").hidden = !isSample;
         $("s-pres").value = p.president_name || "";
+        $("s-type").value = p.society_type || ""; $("s-about").value = p.about || "";
         $("s-planned").value = p.events_planned ?? "";
         setChecked("funding", p.funding_types);
         $("s-min").value = p.amount_min ?? ""; $("s-max").value = p.amount_max ?? "";
@@ -387,6 +405,9 @@
         setChecked("categories", p.sponsor_categories);
         if (p.tone) document.querySelector(`input[name="tone"][value="${p.tone}"]`).checked = true;
         $("s-style").value = p.style_note || "";
+      }
+      if (!$("s-type").value && !$("s-about").value) {
+        try { const l = JSON.parse(localStorage.getItem("sd-about:" + society.id) || "{}"); $("s-type").value = l.society_type || ""; $("s-about").value = l.about || ""; } catch (e) {}
       }
       render();
     })();

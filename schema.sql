@@ -850,3 +850,17 @@ alter table public.drafts add column if not exists sent_via text;
 alter table public.drafts drop constraint if exists drafts_sent_via_check;
 alter table public.drafts add constraint drafts_sent_via_check check (sent_via is null or sent_via in ('desk', 'manual', 'whatsapp'));
 
+
+-- ---------------------------------------------------------------------------------------------
+-- 20261216 (OI-1, 12 Dec): what the society is and does, so drafts never guess it from the name.
+-- Same as migrations/20261216_society_about.sql.
+alter table public.society_profile add column if not exists society_type text;
+alter table public.society_profile drop constraint if exists society_profile_society_type_check;
+alter table public.society_profile add constraint society_profile_society_type_check
+  check (society_type is null or society_type in (
+    'arts_culture', 'business_finance', 'community_service', 'debating_literary', 'film_media',
+    'music_performing', 'religious', 'science_tech', 'sports', 'other'));
+alter table public.society_profile add column if not exists about text;
+alter table public.society_profile drop constraint if exists society_profile_about_check;
+alter table public.society_profile add constraint society_profile_about_check
+  check (about is null or length(about) <= 400);

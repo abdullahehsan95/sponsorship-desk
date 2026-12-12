@@ -9,6 +9,10 @@ window.APP_CONFIG = {
   PRO_PRICE_LABEL: "Rs 2,500/month",
   PRO_PRICE_NOTE: "Pilot Price",
 
+  // Largest file the site will upload (MB). OI-1/OI-2: raise to 25 only after the owner has run the
+  // read-only query R1 (storage bucket file_size_limit) and set the bucket limit to match.
+  UPLOAD_MAX_MB: 10,
+
   // n8n webhook addresses (course n8n). These only answer once the workflow is
   // published in n8n; until then the site shows a friendly "try again" message
   // and logs the failure (A9). Empty a line to switch that feature off.

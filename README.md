@@ -97,7 +97,7 @@ use `"error": "PLAN_LIMIT: The Free plan allows 10 drafts a month. Upgrade to Pr
 
 | config key | Request body (besides society_id) | Writes | Success reply |
 |---|---|---|---|
-| `draft_outreach` | `lead_id`, `event_id` (may be null) | `drafts` (status pending, created_by = caller), `ai_runs` | `{ "ok": true, "draft_id": "<uuid>" }` |
+| `draft_outreach` | `lead_id`, `event_id` (may be null); optional `society_about: { type, about }` (OI-1, 12 Dec: what the society is and does; workflow 1 prefers `society_profile.society_type` / `about` and uses this as a fallback) | `drafts` (status pending, created_by = caller), `ai_runs` | `{ "ok": true, "draft_id": "<uuid>" }` |
 | `index_deck` | `file_id`, `storage_path`, `file_name`, `kind` | `doc_chunks` with metadata `{ society_id, file_id, file_name }`, `ai_runs` | `{ "ok": true, "chunks": 12 }` |
 | `classify_reply` | `lead_id`, `text` | `replies`, `leads.status` (+ `amount_mentioned`), `ai_runs` | `{ "label": "interested", "amount": 150000, "confidence": 0.86, "flagged": false, "reply_id": "<uuid>" }` |
 | `setup_society` | `file_ids` (new uploads; others are in `uploaded_files`) | `society_profile.style_note` (+ fields), `doc_chunks`, `ai_runs` | `{ "ok": true, "style_note": "..." }` |

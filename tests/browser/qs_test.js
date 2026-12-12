@@ -1,5 +1,5 @@
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
-const SITE = '/home/claude/sponsorship-desk'; const MOCK = fs.readFileSync('/tmp/shots/mock-supabase.js', 'utf8');
+const SITE = process.argv[2] || '/home/claude/sponsorship-desk'; const MOCK = fs.readFileSync('/tmp/shots/mock-supabase.js', 'utf8');
 (async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   const calls = [];
@@ -27,6 +27,8 @@ const SITE = '/home/claude/sponsorship-desk'; const MOCK = fs.readFileSync('/tmp
   await p.fill('#qs-company', 'Acme Telecom'); await p.click('#qs2-go'); t(/email or a WhatsApp/.test(await p.textContent('#qs2-msg')), 'needs contact');
   await p.fill('#qs-email', 'sara@acme.example'); await p.click('#qs2-go'); await p.waitForTimeout(600);
   t(await p.isVisible('#qs3-go'), 'step3 active');
+  // OI-1 (12 Dec): step 3 now asks what the society is before the first draft.
+  await p.selectOption('#qs-type', 'arts_culture'); await p.fill('#qs-about-text', 'We stage plays and run a drama festival (sample).');
   await p.click('#qs3-go'); await p.waitForTimeout(1200);
   const call = calls.find(c => c[0].includes('draft-outreach'));
   t(!!call, 'workflow called'); const body = JSON.parse((call || [])[1] || '{}');
