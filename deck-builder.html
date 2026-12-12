@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Make a deck · Sponsorship Desk</title>
+  <meta name="theme-color" content="#07080d">
+  <script src="theme.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    /* Deck builder only. Slides keep one light look in both themes so the screen matches the PDF. */
+    .db-controls { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; align-items: end; }
+    @media (max-width: 620px) { .db-controls { grid-template-columns: 1fr; } }
+    .db-actions { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); padding: 10px 0; }
+    .db-slides { display: grid; gap: 22px; margin: 18px 0 48px; }
+    .db-slidebar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; color: var(--muted); font-size: .88rem; }
+    .slide {
+      --s-ink: #12142a; --s-muted: #5b6078; --s-brand: #5b4cf0; --s-line: #e4e5ee; --s-gap-bg: #fff4d6; --s-gap-ink: #7a4b00;
+      container-type: inline-size; aspect-ratio: 16 / 9; width: 100%; position: relative; overflow: hidden;
+      background: #ffffff; color: var(--s-ink); border-radius: 14px; border: 1px solid var(--line); box-shadow: var(--shadow);
+      font-family: var(--font-body);
+    }
+    .slide-in { position: absolute; inset: 0; padding: 5.5cqw 6cqw 4.5cqw; display: flex; flex-direction: column; gap: 1.1cqw; }
+    .slide::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1.1cqw; background: linear-gradient(180deg, #6c5cff, #4f7bff 55%, #0ea5e9); }
+    .slide .s-num { position: absolute; right: 3cqw; bottom: 2.4cqw; font-size: 1.3cqw; color: var(--s-muted); }
+    .slide [contenteditable] { outline: none; border-radius: .4cqw; min-height: 1em; }
+    .slide [contenteditable]:hover { box-shadow: 0 0 0 .15cqw #c9c4ff; }
+    .slide [contenteditable]:focus { box-shadow: 0 0 0 .25cqw #8b7dff; }
+    .s-kicker { font-size: 1.5cqw; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--s-brand); }
+    .s-title { font-size: 4.2cqw; line-height: 1.08; font-weight: 800; letter-spacing: -.02em; }
+    .s-sub { font-size: 2.3cqw; font-weight: 600; color: var(--s-ink); }
+    .s-para { font-size: 1.85cqw; line-height: 1.45; }
+    .s-meta { font-size: 1.5cqw; color: var(--s-muted); }
+    .s-label { font-size: 1.7cqw; font-weight: 600; color: var(--s-brand); }
+    .s-h { font-size: 1.95cqw; font-weight: 700; margin-top: .8cqw; }
+    .s-bullet { font-size: 1.8cqw; line-height: 1.4; padding-left: 2.2cqw; position: relative; }
+    .s-bullet::before { content: ""; position: absolute; left: .4cqw; top: .7cqw; width: .8cqw; height: .8cqw; border-radius: 50%; background: var(--s-brand); }
+    .s-foot { font-size: 1.35cqw; color: var(--s-muted); margin-top: auto; border-top: .1cqw solid var(--s-line); padding-top: 1cqw; }
+    .s-stat { font-size: 2.4cqw; font-weight: 800; }
+    .s-statbox { border: .12cqw solid var(--s-line); border-radius: 1.2cqw; padding: 1.4cqw 1.6cqw; background: #fafaff; display: flex; flex-direction: column; gap: .5cqw; }
+    .s-note { font-size: 1.35cqw; color: var(--s-muted); }
+    .s-est { align-self: flex-start; font-size: 1.15cqw; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #8a5300; background: #fff1d6; border: .1cqw solid #f2c66d; border-radius: 99px; padding: .2cqw .9cqw; }
+    .s-gap { background: var(--s-gap-bg); color: var(--s-gap-ink); outline: .14cqw dashed #e0a43a; outline-offset: .1cqw; font-style: italic; }
+    .s-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.4cqw; }
+    .s-tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(20cqw, 1fr)); gap: 1.4cqw; margin-top: .6cqw; }
+    .s-tier { border: .12cqw solid var(--s-line); border-radius: 1.2cqw; padding: 1.4cqw 1.6cqw; background: #fafaff; display: flex; flex-direction: column; gap: .6cqw; }
+    .s-tier-name { font-size: 2.1cqw; font-weight: 800; }
+    .s-tier-price { font-size: 1.8cqw; font-weight: 700; color: var(--s-brand); }
+    .s-tier-includes { font-size: 1.5cqw; line-height: 1.4; color: var(--s-ink); }
+    .slide-cover .slide-in { justify-content: center; gap: 1.6cqw; background: radial-gradient(60% 80% at 100% 0%, #eeecff, transparent 70%); }
+    .slide-cover .s-title { font-size: 6cqw; }
+    .slide-tiers.many .s-tier-includes { font-size: 1.3cqw; }
+
+    @page { size: A4 landscape; margin: 0; }
+    @media print {
+      html, body { background: #fff !important; }
+      body::before, body::after { display: none !important; }
+      #shell, .page-head, #setup-card, .db-actions, .db-slidebar, #msg, #loading, .notice { display: none !important; }
+      main.wrap { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+      .db-slides { display: block; margin: 0; }
+      .db-slide { break-after: page; page-break-after: always; break-inside: avoid; }
+      .db-slide:last-child { break-after: auto; page-break-after: auto; }
+      .slide { width: 297mm; height: 209mm; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none; }
+      .slide, .slide * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .slide [contenteditable]:hover, .slide [contenteditable]:focus { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <header id="shell" class="top"></header>
+
+  <main class="wrap">
+    <div id="loading" class="loading">Loading…</div>
+    <div id="msg" class="notice" hidden></div>
+    <div id="page" hidden>
+      <div class="page-head">
+        <h1>Make a sponsorship deck</h1>
+        <p>A 6-slide deck built from what you've already saved: your society profile, the event, the company you're pitching and your packages. Click any text on a slide to change it. Highlighted lines are gaps for you to fill in: we never make up facts about your society.</p>
+      </div>
+
+      <section class="card" id="setup-card">
+        <div class="db-controls">
+          <div class="field" style="margin:0"><label for="ev">Event</label><select id="ev"></select></div>
+          <div class="field" style="margin:0"><label for="lead">Company you're pitching</label><select id="lead"></select></div>
+        </div>
+        <p class="meta" style="margin:10px 0 0">Your edits are kept in this browser only, separately for each event and company. Nothing here is sent to the AI or saved to your society's data.</p>
+      </section>
+
+      <div class="db-actions">
+        <div class="btn-row" style="margin:0">
+          <button class="btn small" id="copy" type="button">Copy Deck Text</button>
+          <button class="btn small ghost" id="print" type="button">Print / Save as PDF</button>
+          <button class="linklike" id="reset-all" type="button">Reset all edits</button>
+        </div>
+        <div id="gaps" class="notice warn" hidden></div>
+      </div>
+
+      <div class="db-slides" id="slides"></div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="lib.js"></script>
+  <script src="deck-builder.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const D = window.DeckBuilder;
+    let society, profile = null, aboutLocal = null, events = [], leads = [], packages = [];
+    let slides = [], edits = {}, storeKey = "";
+
+    const currentEvent = () => events.find(e => e.id === $("ev").value) || null;
+    const currentLead = () => leads.find(l => l.id === $("lead").value) || null;
+
+    function loadEdits() {
+      const ev = currentEvent(), lead = currentLead();
+      storeKey = `sd-deck:${society.id}:${ev ? ev.id : "none"}:${lead ? lead.id : "general"}`;
+      try { edits = JSON.parse(localStorage.getItem(storeKey) || "{}") || {}; } catch (e) { edits = {}; }
+    }
+    function saveEdits() {
+      try {
+        if (Object.keys(edits).length) localStorage.setItem(storeKey, JSON.stringify(edits));
+        else localStorage.removeItem(storeKey);
+      } catch (e) {}
+    }
+
+    const ROLE_TAG = { title: "h2", kicker: "div", sub: "div", para: "div", meta: "div", label: "div", h: "div", bullet: "div", foot: "div",
+      stat: "div", "tier-name": "div", "tier-price": "div", "tier-includes": "div" };
+    function field(slide, f) {
+      const tag = ROLE_TAG[f.role] || "div";
+      const gap = D.isGap(slide, f, edits);
+      return `<${tag} class="s-${f.role}${gap ? " s-gap" : ""}" contenteditable="true" spellcheck="true" data-k="${slide.id}:${escapeHtml(f.key)}">${escapeHtml(D.fieldText(slide, f, edits))}</${tag}>`;
+    }
+    function item(slide, it) {
+      if (it.role === "tier") return `<div class="s-tier">${it.parts.map(f => field(slide, f)).join("")}</div>`;
+      if (it.role === "stat") return `<div class="s-statbox">${it.est ? '<span class="s-est">Estimate</span>' : ""}${field(slide, it)}${it.note ? `<div class="s-note">${escapeHtml(it.note)}</div>` : ""}</div>`;
+      return field(slide, it);
+    }
+    function slideHtml(s) {
+      let body = "";
+      const tiers = s.items.filter(i => i.role === "tier"), stats = s.items.filter(i => i.role === "stat");
+      let tiersDone = false, statsDone = false;
+      s.items.forEach(it => {
+        if (it.role === "tier") { if (!tiersDone) { body += `<div class="s-tiers">${tiers.map(t => item(s, t)).join("")}</div>`; tiersDone = true; } return; }
+        if (it.role === "stat" && s.id === "reach") { if (!statsDone) { body += `<div class="s-stats">${stats.map(t => item(s, t)).join("")}</div>`; statsDone = true; } return; }
+        body += item(s, it);
+      });
+      return `<div class="db-slide" data-slide="${s.id}">
+        <div class="db-slidebar"><span>Slide ${s.n} · ${escapeHtml(s.name)}</span><button class="linklike" type="button" data-reset="${s.id}">Reset slide</button></div>
+        <section class="slide slide-${s.id}${tiers.length > 3 ? " many" : ""}" aria-label="Slide ${s.n}: ${escapeHtml(s.name)}">
+          <div class="slide-in">${body}</div><div class="s-num">${s.n} / ${slides.length}</div>
+        </section></div>`;
+    }
+
+    function paintGaps() {
+      const open = D.openGaps(slides, edits);
+      const box = $("gaps");
+      if (!open.length) { box.hidden = true; return; }
+      const where = [...new Set(open.map(g => g.slide.n))].join(", ");
+      box.hidden = false;
+      box.textContent = `${open.length} highlighted gap${open.length > 1 ? "s" : ""} to fill in (slide${open.length > 1 ? "s" : ""} ${where}). Click a highlighted line to type over it, or add the details on Set-up and the Desk page.`;
+    }
+
+    function render() {
+      const ev = currentEvent();
+      if (!ev) {
+        $("slides").innerHTML = '<p class="empty">Add an event on the Desk page first. The deck is built around one event.</p>';
+        $("gaps").hidden = true;
+        ["copy", "print"].forEach(id => $(id).disabled = true);
+        return;
+      }
+      ["copy", "print"].forEach(id => $(id).disabled = false);
+      loadEdits();
+      slides = D.buildDeck({ society, profile, about: aboutLocal, event: ev, lead: currentLead(), packages });
+      $("slides").innerHTML = slides.map(slideHtml).join("");
+      paintGaps();
+    }
+
+    // Inline editing: plain text only, saved per keystroke in this browser.
+    $("slides").addEventListener("input", e => {
+      const el = e.target.closest("[data-k]"); if (!el) return;
+      edits[el.dataset.k] = el.innerText.replace(/\n{3,}/g, "\n\n").trim();
+      const [sid, key] = el.dataset.k.split(/:(.+)/);
+      const s = slides.find(x => x.id === sid), f = s && D.fieldsOf(s).find(x => x.key === key);
+      if (f) el.classList.toggle("s-gap", D.isGap(s, f, edits));
+      saveEdits(); paintGaps();
+    });
+    $("slides").addEventListener("paste", e => {
+      if (!e.target.closest("[data-k]")) return;
+      e.preventDefault();
+      const text = (e.clipboardData || window.clipboardData).getData("text/plain");
+      document.execCommand("insertText", false, text);
+    });
+    $("slides").addEventListener("keydown", e => {
+      const el = e.target.closest("[data-k]");
+      if (el && e.key === "Enter" && !/para|bullet|tier-includes/.test(el.className)) { e.preventDefault(); el.blur(); }
+    });
+    $("slides").addEventListener("click", async e => {
+      const id = e.target.dataset && e.target.dataset.reset; if (!id) return;
+      Object.keys(edits).filter(k => k.startsWith(id + ":")).forEach(k => delete edits[k]);
+      saveEdits(); render();
+    });
+    $("reset-all").addEventListener("click", async () => {
+      if (!Object.keys(edits).length) return sdToast("No edits to reset.");
+      if (!(await sdConfirm({ title: "Reset all edits?", message: "Every slide goes back to the text built from your saved data.", confirmLabel: "Reset all", danger: true }))) return;
+      edits = {}; saveEdits(); render();
+    });
+
+    $("copy").addEventListener("click", () => copyText(D.deckText(slides, edits), $("copy")));
+    $("print").addEventListener("click", async () => {
+      const open = D.openGaps(slides, edits).length;
+      if (open && !(await sdConfirm({ title: `${open} gap${open > 1 ? "s are" : " is"} still empty`, message: "Highlighted lines print as they are. Fill them in first, or print anyway to check the layout.", confirmLabel: "Print anyway" }))) return;
+      document.activeElement && document.activeElement.blur && document.activeElement.blur();
+      window.print();
+    });
+
+    $("ev").addEventListener("change", render);
+    $("lead").addEventListener("change", () => {
+      const l = currentLead();
+      if (l && l.event_id && events.some(e => e.id === l.event_id)) $("ev").value = l.event_id;
+      render();
+    });
+
+    async function load() {
+      // Read-only: five selects, all limited to this society by row-level security.
+      const sid = society.id;
+      const [pr, ev, ld, pk] = await Promise.all([
+        sb.from("society_profile").select("*").eq("society_id", sid).maybeSingle(),
+        sb.from("events").select("*").eq("society_id", sid).order("created_at", { ascending: false }),
+        selectWithFallback("leads", "id, company, contact_name, contact_designation, event_id", "id, company, contact_name, event_id",
+          q => q.eq("society_id", sid).order("company")),
+        sb.from("packages").select("id, name, amount, includes, event_ids, in_kind").eq("society_id", sid),
+      ]);
+      if (ev.error) return showRetry($("msg"), friendlyError(ev.error), load);
+      profile = pr.error ? null : pr.data;
+      events = ev.data || [];
+      leads = ld.error ? [] : (ld.data || []);
+      packages = pk.error ? [] : (pk.data || []);      // packages table missing: the tiers slide shows a gap
+      // Before migration 20261216 Set-up keeps society type and about in this browser (OI-1 fallback).
+      try { aboutLocal = JSON.parse(localStorage.getItem("sd-about:" + sid) || "null"); } catch (e) { aboutLocal = null; }
+
+      $("ev").innerHTML = events.length ? events.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join("") : '<option value="">No events yet</option>';
+      $("lead").innerHTML = '<option value="">General deck (no specific company)</option>' +
+        leads.map(l => `<option value="${l.id}">${escapeHtml(l.company)}</option>`).join("");
+
+      const params = new URLSearchParams(location.search);
+      if (params.get("event") && events.some(e => e.id === params.get("event"))) $("ev").value = params.get("event");
+      if (params.get("lead") && leads.some(l => l.id === params.get("lead"))) {
+        $("lead").value = params.get("lead");
+        const l = currentLead();
+        if (!params.get("event") && l.event_id && events.some(e => e.id === l.event_id)) $("ev").value = l.event_id;
+      }
+      render();
+    }
+
+    (async () => {
+      const ctx = await boot();
+      if (!ctx) return;
+      society = ctx.society;
+      load();
+    })();
+  </script>
+</body>
+</html>

@@ -232,6 +232,7 @@ const NAV = [
   ["mail.html", "Mail record"],
   ["pipeline.html", "Pipeline"],
   ["deck.html", "Deck & packages"],
+  ["deck-builder.html", "Make a deck"],
   ["history.html", "History"],
   ["setup.html", "Set-up"],
   ["team.html", "Team"],
