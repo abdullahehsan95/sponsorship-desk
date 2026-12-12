@@ -4,7 +4,7 @@
    from the saved choice, or the device setting the first time.
    Every page takes its look from the settings below.
    ===================================================================== */
-/* Fonts (Inter, Instrument Serif, JetBrains Mono) are loaded by a <link> in each page head, not a CSS import, so they download in parallel with this file (P0-4, 10 Dec). */
+/* Fonts (Inter, Plus Jakarta Sans, JetBrains Mono) are loaded by a <link> in each page head, not a CSS import, so they download in parallel with this file (P0-4, 10 Dec). */
 
 :root {
   /* Shared */
@@ -22,7 +22,7 @@
 
   /* 12 Dec pitch-deck redesign: editorial palette. Gallery-paper canvas, white frames, obsidian ink,
      hairline rules, deep navy with warm gold and terracotta accents. */
-  --font-display: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --navy: #1c2b4a;
   --gold: #b5862f;
   --coral: #c4553a;
@@ -756,22 +756,24 @@ body.sd-modal-open { overflow: hidden; }
 
 /* =====================================================================
    12 Dec: pitch-deck design system
-   An editorial layer over everything above: serif display headings, hairline
+   An editorial layer over everything above: Plus Jakarta Sans display headings, hairline
    rules, white "slide" frames on a gallery-paper canvas, slide index tags
    (data-tag="01 · Overview"), and tabular figures. Selectors, IDs and routes
    are unchanged; this block only restyles them.
    ===================================================================== */
 body { font-feature-settings: "cv11", "ss01", "tnum"; font-variant-numeric: tabular-nums; letter-spacing: -.003em; }
 body::before { display: none; }
-h1, h2 { font-family: var(--font-display); font-weight: 400; letter-spacing: -.012em; line-height: 1.04; }
-h1 { font-size: clamp(2.3rem, 5.2vw, 3.3rem); font-weight: 400; letter-spacing: -.018em; }
-h2 { font-size: 1.62rem; }
+h1, h2 { font-family: var(--font-display); font-weight: 800; letter-spacing: -.03em; line-height: 1.08; }
+h1 { font-size: clamp(2rem, 4.6vw, 2.9rem); font-weight: 800; letter-spacing: -.035em; }
+h2 { font-weight: 750; }
+h3 { font-family: var(--font-display); font-weight: 700; }
+h2 { font-size: 1.45rem; }
 h3 { font-weight: 650; letter-spacing: -.012em; }
-h1 em, h2 em { font-style: italic; color: var(--accent); }
+h1 em, h2 em { font-style: normal; color: var(--accent); }
 ::selection { background: var(--ink); color: var(--bg); }
 a { color: var(--ink); text-decoration-color: color-mix(in srgb, var(--accent) 70%, transparent); }
 a:hover { color: var(--accent); }
-.grad-text { background: none; -webkit-background-clip: initial; background-clip: initial; color: var(--accent); font-style: italic; }
+.grad-text { background: none; -webkit-background-clip: initial; background-clip: initial; color: var(--accent); font-style: normal; }
 .num, .stat b, .numbers b, .price, .nav-badge, .usage-pill, .bars, .table td, .code-box { font-variant-numeric: tabular-nums; }
 :root { --radius: 10px; --radius-sm: 7px; }
 
@@ -796,7 +798,8 @@ a:hover { color: var(--accent); }
   background: linear-gradient(90deg, var(--ink) 0 68%, var(--accent) 68% 100%);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent);
 }
-.logo span { background: none; -webkit-background-clip: initial; background-clip: initial; color: var(--accent); font-family: var(--font-display); font-style: italic; font-weight: 400; font-size: 1.22em; letter-spacing: 0; }
+.logo span { background: none; -webkit-background-clip: initial; background-clip: initial; color: var(--accent); font-family: var(--font-display); font-style: normal; font-weight: 800; letter-spacing: -.02em; }
+.logo { font-family: var(--font-display); font-weight: 800; }
 
 /* Top bar: paper glass with a crisp hairline */
 .top { background: color-mix(in srgb, var(--bg) 84%, transparent); -webkit-backdrop-filter: saturate(140%) blur(14px); backdrop-filter: saturate(140%) blur(14px); }
@@ -812,7 +815,7 @@ a:hover { color: var(--accent); }
 .usage-pill { background: transparent; color: var(--ink); border: 1px solid var(--line); font-weight: 600; }
 .usage-pill:hover { color: var(--ink); }
 .usage-pill.full { background: var(--warn-bg); color: var(--warn-ink); }
-.account summary { background: var(--ink); color: var(--bg); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--line); font-family: var(--font-display); font-size: 1.15rem; font-weight: 400; }
+.account summary { background: var(--ink); color: var(--bg); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--line); font-family: var(--font-display); font-size: 1rem; font-weight: 800; }
 .account.here summary { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent); }
 .account-menu .menu-links a[aria-current="page"] { background: var(--surface-2); color: var(--ink); }
 .theme-toggle { background: var(--card); }
@@ -851,7 +854,7 @@ input[type="file"]::file-selector-button { background: var(--surface-2); color: 
 .page-head, .app-head { padding-bottom: 18px; border-bottom: 1px solid var(--line); margin-bottom: 26px; }
 .app-head { display: flex; }
 .page-head p { font-size: 1.02rem; }
-.section-title h2 { font-size: 1.55rem; }
+.section-title h2 { font-size: 1.4rem; }
 
 /* KPI tiles: numbered frames with a bold tabular figure */
 .stats { counter-reset: kpi; gap: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--line); overflow: hidden; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1px; box-shadow: var(--shadow); }
@@ -893,7 +896,7 @@ input[type="file"]::file-selector-button { background: var(--surface-2); color: 
 .cover-copy { padding: 44px 40px 36px; display: flex; flex-direction: column; justify-content: center; }
 .cover-copy .eyebrow { align-self: flex-start; background: var(--surface-3); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .eyebrow b { background: var(--accent); color: #fff; border-radius: 4px; font: 600 .62rem/1.5 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
-.hero h1 { font-size: clamp(2.6rem, 5.4vw, 4.4rem); line-height: .98; margin: 18px 0 16px; max-width: none; letter-spacing: -.022em; }
+.hero h1 { font-size: clamp(2.1rem, 4.2vw, 3.15rem); line-height: 1.04; margin: 18px 0 16px; max-width: none; letter-spacing: -.04em; }
 .hero p.lead { margin: 0; max-width: 520px; font-size: 1.06rem; }
 .hero .cta { justify-content: flex-start; margin-top: 26px; }
 .trust { justify-content: flex-start; margin-top: 22px; gap: 8px 18px; }
@@ -918,7 +921,7 @@ input[type="file"]::file-selector-button { background: var(--surface-2); color: 
 @media (max-width: 520px) {
   .cover-copy { padding: 28px 20px 26px; }
   .cover-visual { padding: 20px 14px; }
-  .hero h1 { font-size: 2.55rem; }
+  .hero h1 { font-size: 2.2rem; }
   .frame-foot { padding: 10px 18px; }
   .frame-foot span + span { display: none; }
 }
@@ -935,7 +938,7 @@ input[type="file"]::file-selector-button { background: var(--surface-2); color: 
 section.block { padding-top: 84px; }
 .section-head { text-align: left; max-width: none; margin: 0 0 28px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); gap: 6px 40px; align-items: end; border-bottom: 1px solid var(--line); padding-bottom: 20px; }
 .section-head .kicker { grid-column: 1 / -1; font: 600 .68rem/1 var(--font-mono); letter-spacing: .16em; color: var(--accent); margin: 0 0 6px; }
-.section-head h2 { font-size: clamp(2rem, 4.2vw, 3rem); font-weight: 400; letter-spacing: -.02em; margin: 0; }
+.section-head h2 { font-size: clamp(1.8rem, 3.8vw, 2.6rem); font-weight: 800; letter-spacing: -.035em; margin: 0; }
 .section-head p { margin: 0; justify-self: end; max-width: 420px; }
 @media (max-width: 760px) { .section-head { grid-template-columns: 1fr; } .section-head p { justify-self: start; } }
 
@@ -945,7 +948,7 @@ section.block { padding-top: 84px; }
 .rail > .card { scroll-snap-align: start; padding: 22px 24px 24px; min-height: 280px; display: flex; flex-direction: column; overflow: hidden; }
 .rail > .card .slide-no { font: 600 .64rem/1 var(--font-mono); letter-spacing: .16em; color: var(--accent); text-transform: uppercase; display: flex; justify-content: space-between; padding-bottom: 14px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
 .rail > .card .slide-no i { font-style: normal; color: var(--muted); }
-.rail > .card h3 { font-family: var(--font-display); font-weight: 400; font-size: 1.7rem; line-height: 1.05; letter-spacing: -.01em; margin: 0 0 10px; }
+.rail > .card h3 { font-family: var(--font-display); font-weight: 800; font-size: 1.4rem; line-height: 1.15; letter-spacing: -.025em; margin: 0 0 10px; }
 .rail > .card p { color: var(--muted); margin: 0; }
 .rail > .card .icon { width: 38px; height: 38px; border-radius: 8px; display: grid; place-items: center; margin-top: auto; align-self: flex-end; color: var(--ink); border: 1px solid var(--line); background: var(--surface-3); order: 9; }
 .rail > .card .icon svg { width: 20px; height: 20px; }
@@ -965,7 +968,7 @@ section.block { padding-top: 84px; }
 .steps.timeline li::before { top: 22px; left: 20px; }
 .price { font-weight: 700; letter-spacing: -.045em; }
 .price-note { color: var(--accent); border-radius: 4px; font: 600 .64rem/1.6 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; }
-.plan h3 { font-family: var(--font-display); font-weight: 400; font-size: 1.7rem; margin-bottom: 4px; }
+.plan h3 { font-family: var(--font-display); font-weight: 800; font-size: 1.35rem; margin-bottom: 4px; }
 .plan li::before { background: transparent; }
 .plan li::after { border-color: var(--accent); }
 .plan.pro { background: var(--card); border: 1px solid var(--ink); box-shadow: var(--shadow-lg); }
@@ -979,7 +982,7 @@ section.block { padding-top: 84px; }
 .cta-band::before { display: none; }
 .cta-band .close-in { padding: 56px 40px 44px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 24px 40px; align-items: end; }
 .cta-band .kicker { grid-column: 1 / -1; font: 600 .68rem/1 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; color: #e2bb6a; }
-.cta-band h2 { font-family: var(--font-display); font-weight: 400; font-size: clamp(2.2rem, 5vw, 3.4rem); line-height: 1; margin: 0; }
+.cta-band h2 { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.9rem, 4.4vw, 2.9rem); line-height: 1.08; letter-spacing: -.035em; margin: 0; }
 .cta-band h2 em { color: #e2836a; }
 .cta-band p { margin: 0 0 18px; opacity: .8; }
 .cta-band .cta { justify-content: flex-start !important; }

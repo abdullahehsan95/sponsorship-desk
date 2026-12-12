@@ -96,7 +96,7 @@ async function handler(req, res, deps) {
     const r = await fetchImpl(`${BASE_URL}/chat/completions`, {
       method: "POST", signal: ctrl.signal,
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model: MODEL, temperature: 0.4, max_tokens: 900, messages: prompt(input), response_format: { type: "json_object" } }),
+      body: JSON.stringify({ model: MODEL, temperature: 0.4, messages: prompt(input), response_format: { type: "json_object" } }),
     });
     if (!r.ok) return send(res, 502, { error: "model_error", status: r.status });
     const j = await r.json();

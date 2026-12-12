@@ -8,7 +8,7 @@
   <script src="theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Instrument+Serif:ital@0;1&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
   <style>
     /* Deck builder only. Slides keep one look in both site themes so the screen matches the PDF. */
@@ -40,7 +40,7 @@
        both site themes so the screen matches the PDF. */
     .db-slides, .db-slides[data-theme="classic-navy"] {
       --s-bg: #ffffff; --s-ink: #111318; --s-muted: #5f6269; --s-brand: #1c2b4a; --s-accent: #b5862f; --s-line: #e4e2dc; --s-soft: #f6f4ef;
-      --s-title-font: var(--font-display); --s-title-weight: 400; --s-title-track: -.012em; --s-radius: .9cqw;
+      --s-title-font: var(--font-display); --s-title-weight: 800; --s-title-track: -.035em; --s-radius: .9cqw;
       --s-cover-bg: linear-gradient(150deg, #13203b 0%, #1c2b4a 58%, #24365c 100%); --s-cover-ink: #f5f1e8; --s-cover-muted: rgba(245,241,232,.72); --s-cover-accent: #d9b56a;
       --s-dark-bg: #1c2b4a; --s-dark-ink: #f5f1e8; --s-dark-accent: #d9b56a; --s-label-bg: #eef0f5;
       --s-gap-bg: rgba(238, 178, 40, .2); --s-gap-ink: #6d4500; --s-gap-line: #d99a1e; --s-est-bg: #f7ecd2; --s-est-ink: #6d4c0e;
@@ -48,7 +48,7 @@
     }
     .db-slides[data-theme="editorial-dark"] {
       --s-bg: #121317; --s-ink: #f2efe8; --s-muted: #a7a399; --s-brand: #e2836a; --s-accent: #e2bb6a; --s-line: rgba(242,239,232,.14); --s-soft: #1b1c21;
-      --s-title-font: var(--font-display); --s-title-weight: 400; --s-title-track: -.01em; --s-radius: .4cqw;
+      --s-title-font: var(--font-display); --s-title-weight: 700; --s-title-track: -.03em; --s-radius: .4cqw;
       --s-cover-bg: radial-gradient(70% 90% at 100% 0%, rgba(226,131,106,.22), transparent 60%), #0c0d10; --s-cover-ink: #f2efe8; --s-cover-muted: rgba(242,239,232,.66); --s-cover-accent: #e2836a;
       --s-dark-bg: #f2efe8; --s-dark-ink: #121317; --s-dark-accent: #b5452c; --s-label-bg: rgba(226,131,106,.15);
       --s-gap-bg: rgba(238, 190, 70, .2); --s-gap-ink: #ffd98a; --s-gap-line: #e2bb6a; --s-est-bg: rgba(226,187,106,.18); --s-est-ink: #ecc77d;
@@ -77,9 +77,9 @@
 
     .s-kicker { display: flex; align-items: center; gap: 1.2cqw; font: 600 1.15cqw/1.2 var(--font-mono); letter-spacing: .18em; text-transform: uppercase; color: var(--s-accent); }
     .s-kicker::before { content: ""; width: 3.2cqw; height: .14cqw; background: currentColor; flex: none; }
-    .s-title { margin: 0 0 1.4cqw; font-family: var(--s-title-font); font-size: 4.3cqw; line-height: 1.02; font-weight: var(--s-title-weight); letter-spacing: var(--s-title-track); }
+    .s-title { margin: 0 0 1.4cqw; font-family: var(--s-title-font); font-size: 3.9cqw; line-height: 1.06; font-weight: var(--s-title-weight); letter-spacing: var(--s-title-track); }
     .s-sub { font-size: 2.1cqw; font-weight: 600; }
-    .s-cobrand { font-family: var(--s-title-font); font-style: italic; font-size: 2.3cqw; color: var(--s-cover-accent); }
+    .s-cobrand { font-family: var(--s-title-font); font-weight: 600; font-size: 2.1cqw; color: var(--s-cover-accent); }
     .s-para { font-size: 1.7cqw; line-height: 1.5; }
     .s-meta { font-size: 1.35cqw; color: var(--s-muted); }
     .s-label { align-self: flex-start; font-size: 1.3cqw; font-weight: 700; letter-spacing: .01em; color: var(--s-brand); background: var(--s-label-bg); border-radius: .4cqw; padding: .55cqw 1.2cqw; }
@@ -130,7 +130,7 @@
     .slide-cover { background: var(--s-cover-bg); color: var(--s-cover-ink); }
     .slide-cover .slide-in { justify-content: center; gap: 1.6cqw; padding: 6cqw 8cqw; }
     .slide-cover .s-kicker { color: var(--s-cover-accent); }
-    .slide-cover .s-title { font-size: 7.2cqw; margin: 0; }
+    .slide-cover .s-title { font-size: 6.4cqw; margin: 0; }
     .slide-cover .s-sub { font-size: 2.2cqw; color: var(--s-cover-muted); font-weight: 500; }
     .slide-cover .s-chips { display: flex; flex-wrap: wrap; gap: 1cqw; margin-top: 1.6cqw; }
     .s-chip { font-size: 1.45cqw; font-weight: 600; padding: .7cqw 1.6cqw; border-radius: 99px; background: color-mix(in srgb, var(--s-cover-ink) 8%, transparent); border: .1cqw solid color-mix(in srgb, var(--s-cover-ink) 22%, transparent); }
@@ -162,14 +162,14 @@
 
     /* Tailor card, insights, theme switcher, photo slots */
     .db-tailor { margin: 0 0 14px; }
-    .db-tailor h2 { font-size: 1.5rem; margin: 10px 0 2px; }
+    .db-tailor h2 { font-size: 1.3rem; margin: 10px 0 2px; }
     .db-tailor .row3 { display: grid; gap: 12px; grid-template-columns: 1.3fr 1fr auto; align-items: end; margin-top: 12px; }
     .db-tailor .row3 .field { margin: 0; }
     .db-tailor .row3 .btn { min-height: 46px; white-space: nowrap; }
     @media (max-width: 760px) { .db-tailor .row3 { grid-template-columns: 1fr; } }
     .db-insights { margin-top: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-3); padding: 16px 18px; }
     .db-insights-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-    .db-insights-head h3 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 1.45rem; }
+    .db-insights-head h3 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; }
     .ai-badge { font: 600 .62rem/1.5 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
     .db-insights dl { display: grid; grid-template-columns: 150px 1fr; gap: 8px 16px; margin: 0; font-size: .93rem; }
     .db-insights dt { font: 600 .66rem/1.8 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
