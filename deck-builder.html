@@ -11,54 +11,114 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
   <style>
-    /* Deck builder only. Slides keep one light look in both themes so the screen matches the PDF. */
-    .db-controls { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; align-items: end; }
-    @media (max-width: 620px) { .db-controls { grid-template-columns: 1fr; } }
-    .db-actions { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); padding: 10px 0; }
-    .db-slides { display: grid; gap: 22px; margin: 18px 0 48px; }
-    .db-slidebar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; color: var(--muted); font-size: .88rem; }
-    .slide {
-      --s-ink: #12142a; --s-muted: #5b6078; --s-brand: #5b4cf0; --s-line: #e4e5ee; --s-gap-bg: #fff4d6; --s-gap-ink: #7a4b00;
-      container-type: inline-size; aspect-ratio: 16 / 9; width: 100%; position: relative; overflow: hidden;
-      background: #ffffff; color: var(--s-ink); border-radius: 14px; border: 1px solid var(--line); box-shadow: var(--shadow);
-      font-family: var(--font-body);
+    /* Deck builder only. Slides keep one look in both site themes so the screen matches the PDF. */
+    .db-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 8px 0 14px; }
+    .db-head h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2rem); }
+    .db-head p { margin: 0; color: var(--muted); font-size: .95rem; }
+    .db-actions { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      padding: 10px 12px; margin: 0 0 6px; border: 1px solid var(--line); border-radius: var(--radius);
+      background: color-mix(in srgb, var(--card) 90%, transparent); backdrop-filter: blur(10px); box-shadow: var(--shadow); }
+    .db-actions select { width: auto; min-width: 0; max-width: 260px; min-height: 38px; padding: 6px 34px 6px 12px; font-size: .92rem; }
+    .db-actions .grow { flex: 1; }
+    .db-actions .btn { min-height: 38px; }
+    .db-gaps { display: inline-flex; align-items: center; gap: 6px; border: 0; cursor: pointer; font: inherit; font-size: .85rem; font-weight: 600;
+      padding: 6px 12px; border-radius: 999px; background: var(--warn-bg); color: var(--warn-ink); }
+    .db-gaps::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .db-note { color: var(--muted); font-size: .82rem; margin: 0 4px 14px; }
+    .db-more { font-size: .85rem; }
+    @media (max-width: 700px) {
+      .db-actions { position: static; }
+      .db-actions select { max-width: none; flex: 1 1 100%; }
+      .db-actions .grow { display: none; }
     }
-    .slide-in { position: absolute; inset: 0; padding: 5.5cqw 6cqw 4.5cqw; display: flex; flex-direction: column; gap: 1.1cqw; }
-    .slide::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1.1cqw; background: linear-gradient(180deg, #6c5cff, #4f7bff 55%, #0ea5e9); }
-    .slide .s-num { position: absolute; right: 3cqw; bottom: 2.4cqw; font-size: 1.3cqw; color: var(--s-muted); }
-    .slide [contenteditable] { outline: none; border-radius: .4cqw; min-height: 1em; }
-    .slide [contenteditable]:hover { box-shadow: 0 0 0 .15cqw #c9c4ff; }
-    .slide [contenteditable]:focus { box-shadow: 0 0 0 .25cqw #8b7dff; }
-    .s-kicker { font-size: 1.5cqw; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--s-brand); }
-    .s-title { font-size: 4.2cqw; line-height: 1.08; font-weight: 800; letter-spacing: -.02em; }
-    .s-sub { font-size: 2.3cqw; font-weight: 600; color: var(--s-ink); }
-    .s-para { font-size: 1.85cqw; line-height: 1.45; }
-    .s-meta { font-size: 1.5cqw; color: var(--s-muted); }
-    .s-label { font-size: 1.7cqw; font-weight: 600; color: var(--s-brand); }
-    .s-h { font-size: 1.95cqw; font-weight: 700; margin-top: .8cqw; }
-    .s-bullet { font-size: 1.8cqw; line-height: 1.4; padding-left: 2.2cqw; position: relative; }
-    .s-bullet::before { content: ""; position: absolute; left: .4cqw; top: .7cqw; width: .8cqw; height: .8cqw; border-radius: 50%; background: var(--s-brand); }
-    .s-foot { font-size: 1.35cqw; color: var(--s-muted); margin-top: auto; border-top: .1cqw solid var(--s-line); padding-top: 1cqw; }
-    .s-stat { font-size: 2.4cqw; font-weight: 800; }
-    .s-statbox { border: .12cqw solid var(--s-line); border-radius: 1.2cqw; padding: 1.4cqw 1.6cqw; background: #fafaff; display: flex; flex-direction: column; gap: .5cqw; }
-    .s-note { font-size: 1.35cqw; color: var(--s-muted); }
-    .s-est { align-self: flex-start; font-size: 1.15cqw; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #8a5300; background: #fff1d6; border: .1cqw solid #f2c66d; border-radius: 99px; padding: .2cqw .9cqw; }
-    .s-gap { background: var(--s-gap-bg); color: var(--s-gap-ink); outline: .14cqw dashed #e0a43a; outline-offset: .1cqw; font-style: italic; }
-    .s-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.4cqw; }
-    .s-tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(20cqw, 1fr)); gap: 1.4cqw; margin-top: .6cqw; }
-    .s-tier { border: .12cqw solid var(--s-line); border-radius: 1.2cqw; padding: 1.4cqw 1.6cqw; background: #fafaff; display: flex; flex-direction: column; gap: .6cqw; }
-    .s-tier-name { font-size: 2.1cqw; font-weight: 800; }
-    .s-tier-price { font-size: 1.8cqw; font-weight: 700; color: var(--s-brand); }
-    .s-tier-includes { font-size: 1.5cqw; line-height: 1.4; color: var(--s-ink); }
-    .slide-cover .slide-in { justify-content: center; gap: 1.6cqw; background: radial-gradient(60% 80% at 100% 0%, #eeecff, transparent 70%); }
-    .slide-cover .s-title { font-size: 6cqw; }
-    .slide-tiers.many .s-tier-includes { font-size: 1.3cqw; }
+    .db-slides { display: grid; gap: 26px; margin: 0 0 56px; }
+    .db-slidebar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 2px 6px; color: var(--muted); font-size: .82rem; letter-spacing: .02em; min-height: 22px; }
+    .db-slidebar .linklike { font-size: .82rem; }
+    .db-slidebar [hidden] { display: none; }
+
+    .slide {
+      --s-ink: #14152b; --s-muted: #646a82; --s-brand: #5446e8; --s-brand-2: #0ea5e9; --s-line: #e7e8f1; --s-soft: #f6f6fc;
+      container-type: inline-size; aspect-ratio: 16 / 9; width: 100%; position: relative; overflow: hidden;
+      background: #ffffff; color: var(--s-ink); border-radius: 14px; border: 1px solid var(--line);
+      box-shadow: 0 1px 2px rgba(16,18,40,.06), 0 18px 40px -22px rgba(30,24,90,.35);
+      font-family: var(--font-body); line-height: 1.35;
+    }
+    .slide-in { position: absolute; inset: 0; padding: 5cqw 6cqw 7cqw; display: flex; flex-direction: column; justify-content: center; gap: 1cqw; }
+    .s-foot-bar { position: absolute; left: 6cqw; right: 6cqw; bottom: 2.6cqw; display: flex; justify-content: space-between; font-size: 1.15cqw; color: var(--s-muted); letter-spacing: .04em; }
+    .s-foot-bar::before { content: ""; position: absolute; left: 0; right: 0; top: -1.2cqw; height: .1cqw; background: var(--s-line); }
+    .slide [contenteditable] { outline: none; border-radius: .5cqw; transition: box-shadow .15s; }
+    .slide [contenteditable]:hover { box-shadow: 0 0 0 .5cqw rgba(84,70,232,.08); background-clip: padding-box; }
+    .slide [contenteditable]:focus { box-shadow: 0 0 0 .25cqw rgba(84,70,232,.55); }
+
+    .s-kicker { display: flex; align-items: center; gap: 1cqw; font-size: 1.25cqw; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--s-brand); }
+    .s-kicker::before { content: ""; width: 3cqw; height: .35cqw; border-radius: 1cqw; background: linear-gradient(90deg, var(--s-brand), var(--s-brand-2)); flex: none; }
+    .s-title { margin: 0 0 1.4cqw; font-size: 3.7cqw; line-height: 1.08; font-weight: 800; letter-spacing: -.025em; }
+    .s-sub { font-size: 2.1cqw; font-weight: 600; }
+    .s-para { font-size: 1.7cqw; line-height: 1.5; }
+    .s-meta { font-size: 1.35cqw; color: var(--s-muted); }
+    .s-label { align-self: flex-start; font-size: 1.3cqw; font-weight: 700; color: var(--s-brand); background: #eeecff; border-radius: 99px; padding: .4cqw 1.3cqw; }
+    .s-h { font-size: 2.2cqw; font-weight: 800; letter-spacing: -.01em; }
+    .s-bullet { font-size: 1.65cqw; line-height: 1.45; padding-left: 2.4cqw; position: relative; }
+    .s-bullet::before { content: ""; position: absolute; left: .3cqw; top: .75cqw; width: .9cqw; height: .9cqw; border-radius: .25cqw; background: linear-gradient(135deg, var(--s-brand), var(--s-brand-2)); }
+    .s-foot { font-size: 1.15cqw; color: var(--s-muted); margin-top: 1.6cqw; }
+
+    .s-cols { display: grid; grid-template-columns: 1.05fr 1fr; gap: 2.4cqw; min-height: 0; }
+    .s-panel { display: flex; flex-direction: column; gap: 1.1cqw; padding: 2.2cqw 2.4cqw; border-radius: 1.6cqw; background: var(--s-soft); min-height: 14cqw; }
+    .s-panel-label { font-size: 1.1cqw; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--s-muted); }
+    .s-panel.plain { background: transparent; padding: 0.4cqw 0; }
+
+    .s-statbox { display: flex; flex-direction: column; gap: .5cqw; }
+    .s-stat { font-size: 3.4cqw; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; color: var(--s-brand); }
+    .s-note { font-size: 1.3cqw; color: var(--s-muted); }
+    .s-est { align-self: flex-start; font-size: 1cqw; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #8a5300; background: #fff1d6; border-radius: 99px; padding: .3cqw 1cqw; }
+    .s-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.6cqw; }
+    .s-stats .s-statbox { background: var(--s-soft); border-radius: 1.6cqw; padding: 1.8cqw 2.2cqw; }
+    .s-stats .s-stat { font-size: 3cqw; }
+    .s-panel .s-stat { font-size: 2.8cqw; }
+
+    .s-tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(19cqw, 1fr)); gap: 1.6cqw; }
+    .s-tier { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: .8cqw; padding: 2.4cqw 2cqw 2cqw; border-radius: 1.6cqw; background: var(--s-soft); }
+    .s-tier::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: .5cqw; background: linear-gradient(90deg, var(--s-brand), var(--s-brand-2)); }
+    .s-tier.top { background: linear-gradient(160deg, #221c5e, #3a32b8 70%, #1677c2); color: #fff; }
+    .s-tier.top .s-tier-price { color: #c9c2ff; }
+    .s-tier.top::before { display: none; }
+    .s-tier-name { font-size: 2cqw; font-weight: 800; }
+    .s-tier-price { font-size: 2.4cqw; font-weight: 800; letter-spacing: -.02em; color: var(--s-brand); }
+    .s-tier-includes { font-size: 1.4cqw; line-height: 1.5; opacity: .92; border-top: .1cqw solid rgba(127,127,160,.25); padding-top: .9cqw; }
+    .slide-tiers.many .s-tier-includes { font-size: 1.2cqw; }
+
+    .s-steps { counter-reset: step; display: flex; flex-direction: column; gap: 1.6cqw; }
+    .s-step { counter-increment: step; position: relative; padding-left: 4.4cqw; font-size: 1.8cqw; font-weight: 600; line-height: 1.35; min-height: 3cqw; display: flex; align-items: center; }
+    .s-step::before { content: counter(step); position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 3cqw; height: 3cqw; border-radius: 50%;
+      display: grid; place-items: center; font-size: 1.4cqw; font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--s-brand), var(--s-brand-2)); }
+    .slide-next .s-panel.r { background: linear-gradient(160deg, #1c1748, #2f2a94 75%, #136aa8); color: #fff; }
+    .slide-next .s-panel.r .s-panel-label { color: rgba(255,255,255,.6); }
+    .slide-next .s-panel.r .s-sub { margin-top: auto; padding-top: 2cqw; font-size: 3cqw; font-weight: 800; }
+
+    /* Cover */
+    .slide-cover { background: radial-gradient(60% 90% at 100% 0%, rgba(14,165,233,.45), transparent 60%),
+                   radial-gradient(70% 90% at 0% 100%, rgba(124,108,255,.55), transparent 60%), linear-gradient(140deg, #120f33, #241e72 55%, #10457a); color: #fff; }
+    .slide-cover .slide-in { justify-content: center; gap: 1.6cqw; padding: 6cqw 8cqw; }
+    .slide-cover .s-kicker { color: #bdb5ff; }
+    .slide-cover .s-kicker::before { background: linear-gradient(90deg, #bdb5ff, #5fd0ff); }
+    .slide-cover .s-title { font-size: 6.4cqw; margin: 0; }
+    .slide-cover .s-sub { font-size: 2.2cqw; color: rgba(255,255,255,.85); font-weight: 500; }
+    .slide-cover .s-chips { display: flex; flex-wrap: wrap; gap: 1cqw; margin-top: 1.6cqw; }
+    .s-chip { font-size: 1.45cqw; font-weight: 600; padding: .7cqw 1.6cqw; border-radius: 99px; background: rgba(255,255,255,.12); border: .1cqw solid rgba(255,255,255,.22); }
+    .slide-cover .s-meta { color: rgba(255,255,255,.7); }
+    .slide-cover .s-foot-bar { color: rgba(255,255,255,.6); }
+    .slide-cover .s-foot-bar::before { background: rgba(255,255,255,.18); }
+
+    /* Gaps: things the society still has to fill in. Never filled with a guess. */
+    .slide .s-gap { background: rgba(255, 190, 40, .2); color: #7a4b00; box-shadow: inset 0 -.2cqw 0 #e8a530; font-style: italic; font-weight: 500; }
+    .slide .s-gap.s-stat { font-size: 2cqw; }
+    .slide-cover .s-gap, .s-tier.top .s-gap, .slide-next .s-panel.r .s-gap { background: rgba(255, 200, 60, .22); color: #ffe2a0; }
 
     @page { size: A4 landscape; margin: 0; }
     @media print {
       html, body { background: #fff !important; }
       body::before, body::after { display: none !important; }
-      #shell, .page-head, #setup-card, .db-actions, .db-slidebar, #msg, #loading, .notice { display: none !important; }
+      #shell, .db-head, .db-actions, .db-note, .db-slidebar, #msg, #loading, .notice { display: none !important; }
       main.wrap { max-width: none !important; padding: 0 !important; margin: 0 !important; }
       .db-slides { display: block; margin: 0; }
       .db-slide { break-after: page; page-break-after: always; break-inside: avoid; }
@@ -76,27 +136,20 @@
     <div id="loading" class="loading">Loading…</div>
     <div id="msg" class="notice" hidden></div>
     <div id="page" hidden>
-      <div class="page-head">
-        <h1>Make a sponsorship deck</h1>
-        <p>A 6-slide deck built from what you've already saved: your society profile, the event, the company you're pitching and your packages. Click any text on a slide to change it. Highlighted lines are gaps for you to fill in: we never make up facts about your society.</p>
+      <div class="db-head">
+        <h1>Sponsorship deck</h1>
+        <p>Built from your saved profile, event and packages. Click any text on a slide to edit it.</p>
       </div>
 
-      <section class="card" id="setup-card">
-        <div class="db-controls">
-          <div class="field" style="margin:0"><label for="ev">Event</label><select id="ev"></select></div>
-          <div class="field" style="margin:0"><label for="lead">Company you're pitching</label><select id="lead"></select></div>
-        </div>
-        <p class="meta" style="margin:10px 0 0">Your edits are kept in this browser only, separately for each event and company. Nothing here is sent to the AI or saved to your society's data.</p>
-      </section>
-
-      <div class="db-actions">
-        <div class="btn-row" style="margin:0">
-          <button class="btn small" id="copy" type="button">Copy Deck Text</button>
-          <button class="btn small ghost" id="print" type="button">Print / Save as PDF</button>
-          <button class="linklike" id="reset-all" type="button">Reset all edits</button>
-        </div>
-        <div id="gaps" class="notice warn" hidden></div>
+      <div class="db-actions" id="setup-card">
+        <select id="ev" aria-label="Event"></select>
+        <select id="lead" aria-label="Company you're pitching"></select>
+        <span class="grow"></span>
+        <button type="button" class="db-gaps" id="gaps" hidden title="Jump to the next highlighted gap"></button>
+        <button class="btn small ghost" id="copy" type="button">Copy Deck Text</button>
+        <button class="btn small" id="print" type="button">Print / Save as PDF</button>
       </div>
+      <p class="db-note">Highlighted lines are gaps for you to fill in: we never make up facts about your society. Edits stay in this browser only, per event and company. <button class="linklike db-more" id="reset-all" type="button">Reset all edits</button></p>
 
       <div class="db-slides" id="slides"></div>
     </div>
@@ -127,42 +180,73 @@
       } catch (e) {}
     }
 
-    const ROLE_TAG = { title: "h2", kicker: "div", sub: "div", para: "div", meta: "div", label: "div", h: "div", bullet: "div", foot: "div",
-      stat: "div", "tier-name": "div", "tier-price": "div", "tier-includes": "div" };
     function field(slide, f) {
-      const tag = ROLE_TAG[f.role] || "div";
+      const tag = f.role === "title" ? "h2" : "div";
       const gap = D.isGap(slide, f, edits);
       return `<${tag} class="s-${f.role}${gap ? " s-gap" : ""}" contenteditable="true" spellcheck="true" data-k="${slide.id}:${escapeHtml(f.key)}">${escapeHtml(D.fieldText(slide, f, edits))}</${tag}>`;
     }
-    function item(slide, it) {
-      if (it.role === "tier") return `<div class="s-tier">${it.parts.map(f => field(slide, f)).join("")}</div>`;
+    function item(slide, it, i) {
+      if (it.role === "tier") return `<div class="s-tier${i === 0 ? " top" : ""}">${it.parts.map(f => field(slide, f)).join("")}</div>`;
       if (it.role === "stat") return `<div class="s-statbox">${it.est ? '<span class="s-est">Estimate</span>' : ""}${field(slide, it)}${it.note ? `<div class="s-note">${escapeHtml(it.note)}</div>` : ""}</div>`;
       return field(slide, it);
     }
-    function slideHtml(s) {
-      let body = "";
-      const tiers = s.items.filter(i => i.role === "tier"), stats = s.items.filter(i => i.role === "stat");
-      let tiersDone = false, statsDone = false;
+    // Groups a slide's items: header lines, then two panels (col left/right), tier cards, stat tiles, chips, steps.
+    function slideBody(s) {
+      const head = [], left = [], right = [], tiers = [], stats = [], chips = [], tail = [];
       s.items.forEach(it => {
-        if (it.role === "tier") { if (!tiersDone) { body += `<div class="s-tiers">${tiers.map(t => item(s, t)).join("")}</div>`; tiersDone = true; } return; }
-        if (it.role === "stat" && s.id === "reach") { if (!statsDone) { body += `<div class="s-stats">${stats.map(t => item(s, t)).join("")}</div>`; statsDone = true; } return; }
-        body += item(s, it);
+        if (it.role === "tier") tiers.push(it);
+        else if (it.col === "left") left.push(it);
+        else if (it.col === "right") right.push(it);
+        else if (it.role === "stat") stats.push(it);
+        else if (it.role === "chip") chips.push(it);
+        else if (it.role === "foot" || (s.id === "cover" && it.role === "meta")) tail.push(it);
+        else head.push(it);
       });
+      const run = list => list.map((it, i) => item(s, it, i)).join("");
+      const panel = (list, side) => {
+        if (!list.length) return "";
+        const steps = list.filter(x => x.role === "step"), rest = list.filter(x => x.role !== "step");
+        const plain = s.id === "next" && side === "l" ? " plain" : "";
+        return `<div class="s-panel ${side}${plain}">${s.labels && s.labels[side === "l" ? "left" : "right"] ? `<div class="s-panel-label">${escapeHtml(s.labels[side === "l" ? "left" : "right"])}</div>` : ""}
+          ${steps.length ? `<div class="s-steps">${run(steps)}</div>` : ""}${run(rest)}</div>`;
+      };
+      return run(head)
+        + (chips.length ? `<div class="s-chips">${run(chips)}</div>` : "")
+        + (left.length || right.length ? `<div class="s-cols">${panel(left, "l")}${panel(right, "r")}</div>` : "")
+        + (tiers.length ? `<div class="s-tiers">${run(tiers)}</div>` : "")
+        + (stats.length ? `<div class="s-stats">${run(stats)}</div>` : "")
+        + run(tail);
+    }
+    const slideEdited = id => Object.keys(edits).some(k => k.startsWith(id + ":"));
+    function slideHtml(s) {
+      const tiers = s.items.filter(i => i.role === "tier").length;
+      const ev = currentEvent();
       return `<div class="db-slide" data-slide="${s.id}">
-        <div class="db-slidebar"><span>Slide ${s.n} · ${escapeHtml(s.name)}</span><button class="linklike" type="button" data-reset="${s.id}">Reset slide</button></div>
-        <section class="slide slide-${s.id}${tiers.length > 3 ? " many" : ""}" aria-label="Slide ${s.n}: ${escapeHtml(s.name)}">
-          <div class="slide-in">${body}</div><div class="s-num">${s.n} / ${slides.length}</div>
+        <div class="db-slidebar"><span>${s.n} · ${escapeHtml(s.name)}</span><button class="linklike" type="button" data-reset="${s.id}"${slideEdited(s.id) ? "" : " hidden"}>Reset slide</button></div>
+        <section class="slide slide-${s.id}${tiers > 3 ? " many" : ""}" aria-label="Slide ${s.n}: ${escapeHtml(s.name)}">
+          <div class="slide-in">${slideBody(s)}</div>
+          <div class="s-foot-bar"><span>${escapeHtml(society.name || "")}${ev ? " · " + escapeHtml(ev.name) : ""}</span><span>${s.n} / ${slides.length}</span></div>
         </section></div>`;
     }
 
     function paintGaps() {
       const open = D.openGaps(slides, edits);
-      const box = $("gaps");
-      if (!open.length) { box.hidden = true; return; }
-      const where = [...new Set(open.map(g => g.slide.n))].join(", ");
-      box.hidden = false;
-      box.textContent = `${open.length} highlighted gap${open.length > 1 ? "s" : ""} to fill in (slide${open.length > 1 ? "s" : ""} ${where}). Click a highlighted line to type over it, or add the details on Set-up and the Desk page.`;
+      const pill = $("gaps");
+      pill.hidden = !open.length;
+      pill.textContent = `${open.length} gap${open.length === 1 ? "" : "s"} to fill`;
+      pill.title = open.length ? `Highlighted lines on slide${open.length > 1 ? "s" : ""} ${[...new Set(open.map(g => g.slide.n))].join(", ")}. Click to jump to the next one.` : "";
+      document.querySelectorAll(".db-slide").forEach(el => {
+        const b = el.querySelector("[data-reset]"); if (b) b.hidden = !slideEdited(el.dataset.slide);
+      });
     }
+    let gapAt = 0;
+    $("gaps").addEventListener("click", () => {
+      const all = [...document.querySelectorAll(".slide .s-gap")];
+      if (!all.length) return;
+      const el = all[gapAt++ % all.length];
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      setTimeout(() => el.focus(), 250);
+    });
 
     function render() {
       const ev = currentEvent();
@@ -243,7 +327,7 @@
       try { aboutLocal = JSON.parse(localStorage.getItem("sd-about:" + sid) || "null"); } catch (e) { aboutLocal = null; }
 
       $("ev").innerHTML = events.length ? events.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join("") : '<option value="">No events yet</option>';
-      $("lead").innerHTML = '<option value="">General deck (no specific company)</option>' +
+      $("lead").innerHTML = '<option value="">General deck (any company)</option>' +
         leads.map(l => `<option value="${l.id}">${escapeHtml(l.company)}</option>`).join("");
 
       const params = new URLSearchParams(location.search);

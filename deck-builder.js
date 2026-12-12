@@ -66,13 +66,16 @@
     const funding = (p.funding_types || []).map(f => FUNDING_LABEL[f]).filter(Boolean);
     const cats = (p.sponsor_categories || []).map(c => CATEGORY_LABEL[c]).filter(Boolean);
 
+    // Layout: items with col "left" / "right" go in two panels; the panel headings (labels) are fixed text.
+    const L = it => Object.assign(it, { col: "left" }), R = it => Object.assign(it, { col: "right" });
+
     // 1. Cover
     const cover = [
       T("kicker", "kicker", "Sponsorship proposal"),
       T("title", "title", clean(ev.name) || "Our event"),
       T("by", "sub", [socName, clean(soc.university)].filter(Boolean).join(" · ")),
-      when || venue ? T("when", "para", [when, venue].filter(Boolean).join(" · ")) : G("when", "para", "[Add the event date and venue on the Desk page]"),
-      T("for", "label", company ? `Prepared for ${company}` : "Prepared for our sponsors"),
+      when || venue ? T("when", "chip", [when, venue].filter(Boolean).join(" · ")) : G("when", "chip", "[Add the event date and venue on the Desk page]"),
+      T("for", "chip", company ? `Prepared for ${company}` : "Prepared for our sponsors"),
     ];
     if (lead && clean(lead.contact_name)) cover.push(T("attn", "meta", `Attention: ${clean(lead.contact_name)}${clean(lead.contact_designation) ? ", " + clean(lead.contact_designation) : ""}`));
 
@@ -80,29 +83,27 @@
     const about = [
       T("kicker", "kicker", "About us"),
       T("title", "title", `About ${socName}`),
-      societyType ? T("type", "label", SOCIETY_TYPE_LABEL[societyType] ? `${SOCIETY_TYPE_LABEL[societyType]} society` : societyType)
-                  : G("type", "label", "[Society type not set. Add it on the Set-up page]"),
-      aboutText ? T("about", "para", aboutText)
-                : G("about", "para", "[Add one or two sentences on what your society does, on the Set-up page. We don't write this for you.]"),
+      L(societyType ? T("type", "label", SOCIETY_TYPE_LABEL[societyType] ? `${SOCIETY_TYPE_LABEL[societyType]} society` : societyType)
+                    : G("type", "label", "[Society type not set. Add it on the Set-up page]")),
+      L(aboutText ? T("about", "para", aboutText)
+                  : G("about", "para", "[Add one or two sentences on what your society does, on the Set-up page. We don't write this for you.]")),
     ];
-    if (clean(p.past_sponsors)) about.push(T("past", "meta", `Past sponsors: ${clean(p.past_sponsors)}`));
-    about.push(T("event-h", "h", `The event: ${clean(ev.name) || "our event"}`));
-    about.push(clean(ev.notes) ? T("event", "para", ev.notes) : G("event", "para", "[Add a line about the event: what happens and why people come]"));
-    if (when || venue) about.push(T("event-when", "meta", [when, venue].filter(Boolean).join(" · ")));
+    if (clean(p.past_sponsors)) about.push(L(T("past", "meta", `Past sponsors: ${clean(p.past_sponsors)}`)));
+    about.push(R(T("event-h", "h", clean(ev.name) || "Our event")));
+    about.push(R(clean(ev.notes) ? T("event", "para", ev.notes) : G("event", "para", "[Add a line about the event: what happens and why people come]")));
+    if (when || venue) about.push(R(T("event-when", "meta", [when, venue].filter(Boolean).join(" · "))));
 
     // 3. Audience & brand fit
     const fit = [
       T("kicker", "kicker", "Audience and brand fit"),
       T("title", "title", company ? `Why ${company} and ${socName}` : "Who you will reach"),
-      T("aud-h", "h", "Audience"),
-      audience != null ? T("aud", "stat", `${count(audience)} expected attendees`, { est: true, note: "Estimate entered for this event" })
-                       : G("aud", "stat", "[Add expected attendance to this event]", { est: true }),
-      G("who", "para", "[Describe who attends: students, alumni, families, professionals...]"),
-      T("fit-h", "h", "Brand fit"),
-      company ? G("why", "bullet", `[One line on why ${company} is a good fit for this audience]`) : null,
-      cats.length ? T("cats", "bullet", `Sponsor categories we partner with: ${cats.join(", ")}`) : null,
-      funding.length ? T("ways", "bullet", `Ways to partner: ${funding.join(", ")}`) : null,
-      !company && !cats.length && !funding.length ? G("why", "bullet", "[Add why this audience matters to a sponsor]") : null,
+      L(audience != null ? T("aud", "stat", `${count(audience)} expected attendees`, { est: true, note: "Estimate entered for this event" })
+                         : G("aud", "stat", "[Add expected attendance to this event]", { est: true })),
+      L(G("who", "para", "[Describe who attends: students, alumni, families, professionals...]")),
+      company ? R(G("why", "bullet", `[One line on why ${company} is a good fit for this audience]`)) : null,
+      cats.length ? R(T("cats", "bullet", `Sponsor categories we partner with: ${cats.join(", ")}`)) : null,
+      funding.length ? R(T("ways", "bullet", `Ways to partner: ${funding.join(", ")}`)) : null,
+      !company && !cats.length && !funding.length ? R(G("why", "bullet", "[Add why this audience matters to a sponsor]")) : null,
     ].filter(Boolean);
 
     // 4. Tiers & deliverables, from saved packages only
@@ -140,22 +141,21 @@
     const next = [
       T("kicker", "kicker", "Next steps"),
       T("title", "title", "Next steps and contact"),
-      T("s1", "bullet", company ? `Pick the tier that suits ${company}` : "Pick the tier that suits your brand"),
-      T("s2", "bullet", deadline ? `Confirm by ${deadline}` : "Reply to confirm your interest"),
-      T("s3", "bullet", "Book a short call with us to agree the details"),
-      T("contact-h", "h", "Contact"),
-      clean(p.president_name) ? T("pres", "para", `${clean(p.president_name)}, President, ${socName}`) : G("pres", "para", "[Add your president's name on the Set-up page]"),
-      clean(soc.contact_email) ? T("email", "para", clean(soc.contact_email)) : G("email", "para", "[Add your society's contact email]"),
-      T("thanks", "sub", "Thank you"),
+      L(T("s1", "step", company ? `Pick the tier that suits ${company}` : "Pick the tier that suits your brand")),
+      L(T("s2", "step", deadline ? `Confirm by ${deadline}` : "Reply to confirm your interest")),
+      L(T("s3", "step", "Book a short call with us to agree the details")),
+      R(clean(p.president_name) ? T("pres", "para", `${clean(p.president_name)}, President, ${socName}`) : G("pres", "para", "[Add your president's name on the Set-up page]")),
+      R(clean(soc.contact_email) ? T("email", "para", clean(soc.contact_email)) : G("email", "para", "[Add your society's contact email]")),
+      R(T("thanks", "sub", "Thank you")),
     ];
 
     return [
       { id: "cover", n: 1, name: "Cover", items: cover },
-      { id: "about", n: 2, name: "About the Society & Event", items: about },
-      { id: "fit", n: 3, name: "Audience & Brand Fit", items: fit },
+      { id: "about", n: 2, name: "About the Society & Event", items: about, labels: { left: "The society", right: "The event" } },
+      { id: "fit", n: 3, name: "Audience & Brand Fit", items: fit, labels: { left: "Audience", right: "Brand fit" } },
       { id: "tiers", n: 4, name: "Sponsorship Tiers & Deliverables", items: tiers },
       { id: "reach", n: 5, name: "Expected Reach / Impact (estimates)", items: reach },
-      { id: "next", n: 6, name: "Next Steps & Contact", items: next },
+      { id: "next", n: 6, name: "Next Steps & Contact", items: next, labels: { left: "What happens next", right: "Contact" } },
     ];
   }
 
@@ -183,7 +183,10 @@
   function deckText(slides, edits) {
     return slides.map(s => {
       const lines = [`Slide ${s.n}: ${s.name}`];
+      let col = null, step = 0;
       s.items.forEach(it => {
+        if (it.col && it.col !== col && s.labels && s.labels[it.col]) lines.push("", s.labels[it.col] + ":");
+        col = it.col || col;
         if (it.parts) {
           const [name, price, inc] = it.parts.map(f => clean(fieldText(s, f, edits)));
           lines.push(`- ${name} (${price}): ${inc}`);
@@ -192,8 +195,9 @@
         const t = clean(fieldText(s, it, edits));
         if (!t || it.role === "kicker") return;
         if (it.role === "bullet") lines.push("- " + t);
+        else if (it.role === "step") lines.push(`${++step}. ${t}`);
         else if (it.role === "stat") lines.push(`- ${t}${it.note ? " (" + it.note + ")" : ""}${it.est ? " [estimate]" : ""}`);
-        else if (it.role === "h") lines.push("", t);
+        else if (it.role === "h") it.col ? lines.push(t) : lines.push("", t);
         else lines.push(t);
       });
       return lines.join("\n");
