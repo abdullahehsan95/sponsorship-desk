@@ -1,4 +1,4 @@
--- P0-7 privacy fix, version 2 (prepared 11 Dec, NOT YET RUN on production). Run only after approval.
+-- P0-7 privacy fix, version 2 (prepared 11 Dec; RUN on production by waleed 11 Dec ~1:50 AM PKT, verify 53/53; see CHANGELOG-day3.md).
 --
 -- 1. society_usage(): the "auth.uid() is null" escape hatch is replaced by an explicit check that the
 --    caller is Supabase's service role (n8n). Signed-out visitors also lose the right to call it.
