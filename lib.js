@@ -223,61 +223,70 @@ async function signOut() {
 // App shell: top bar, plan usage on every page, page tabs
 // ---------------------------------------------------------------------
 
+// 12 Dec: 5 main tabs. Related pages show as pills under the tabs; set-once pages live in the account menu.
+// Every page keeps its own address, so every old link still works.
 const NAV = [
-  ["app.html", "Desk"],
-  ["leads.html", "Leads"],
-  ["contacts.html", "Contacts"],
-  ["approvals.html", "Approvals"],
-  ["reply.html", "Replies"],
-  ["mail.html", "Mail record"],
-  ["pipeline.html", "Pipeline"],
-  ["deck.html", "Deck & packages"],
-  ["history.html", "History"],
-  ["setup.html", "Set-up"],
-  ["team.html", "Team"],
-  ["plan.html", "Plan"],
+  { label: "Desk", pages: [["app.html", "Desk"]] },
+  { label: "Leads", pages: [["leads.html", "Leads"], ["contacts.html", "Contacts"]] },
+  { label: "Approvals", pages: [["approvals.html", "Approvals"]] },
+  { label: "Replies", pages: [["reply.html", "Replies"], ["pipeline.html", "Pipeline"], ["mail.html", "Mail record"]] },
+  { label: "Deck", pages: [["deck-builder.html", "Make a deck"], ["deck.html", "Files & packages"]] },
 ];
+// The account menu's society pages. Admin is added for owners only, after the database check.
+const MENU_PAGES = [["setup.html", "Society profile"], ["team.html", "Team"], ["plan.html", "Plan and usage"], ["history.html", "History"]];
 
 function renderShell(session, society) {
   const shell = document.getElementById("shell");
   if (!shell) return;
   const here = location.pathname.split("/").pop() || "app.html";
-  const tabs = society ? NAV.map(([href, label]) =>
-    `<a href="${href}"${href === here ? ' aria-current="page"' : ""}>${label}</a>`).join("") : "";
+  const cur = h => h === here ? ' aria-current="page"' : "";
+  const group = NAV.find(g => g.pages.some(([h]) => h === here));
+  const inMenu = here === "admin.html" || MENU_PAGES.some(([h]) => h === here);
+  const tabs = society ? NAV.map(g => {
+    const [href] = g.pages[0];
+    return `<a href="${href}"${g === group ? ' aria-current="page"' : ""}>${g.label}</a>`;
+  }).join("") : "";
+  const pills = !society ? "" : group && group.pages.length > 1 ? group.pages : inMenu ? MENU_PAGES : null;
+  const sub = pills ? `<nav class="subtabs" aria-label="${group ? escapeHtml(group.label) : "Society settings"} pages"><div class="wrap subtabs-inner" id="subtabs">
+      ${pills.map(([h, l]) => `<a href="${h}"${cur(h)}>${escapeHtml(l)}</a>`).join("")}</div></nav>` : "";
   shell.className = "top app-top";
   shell.innerHTML = `
     <div class="wrap bar">
       <a class="logo" href="app.html" aria-label="Sponsorship Desk"><em class="lw">Sponsorship</em> <span>Desk</span></a>
       <div class="bar-right">
         <a class="usage-pill" id="usage-pill" href="plan.html" hidden></a>
-        <details class="account">
-          <summary aria-label="Account menu">${escapeHtml((session.user.email || "?")[0].toUpperCase())}</summary>
+        <details class="account${inMenu ? " here" : ""}">
+          <summary aria-label="Account and society menu">${escapeHtml((session.user.email || "?")[0].toUpperCase())}</summary>
           <div class="account-menu">
             <div class="hint">${escapeHtml(session.user.email)}</div>
-            ${society ? `<div class="hint">${escapeHtml(society.name)} · ${ROLE_LABEL[society.role] || ""}</div>` : ""}
-            <a href="tour.html">How it works</a>
-            <a href="reset.html">Change password</a>
-            <button type="button" class="linklike" id="signout">Sign out</button>
+            ${society ? `<div class="hint">${escapeHtml(society.name)} · ${ROLE_LABEL[society.role] || ""}</div>
+            <div class="menu-links" id="menu-links">${MENU_PAGES.map(([h, l]) => `<a href="${h}"${cur(h)}>${l}</a>`).join("")}</div>` : ""}
+            <div class="menu-links">
+              <a href="tour.html">How it works</a>
+              <a href="reset.html">Change password</a>
+              <button type="button" class="linklike" id="signout">Sign out</button>
+            </div>
           </div>
         </details>
       </div>
     </div>
-    ${tabs ? `<nav class="tabs" aria-label="Pages"><div class="wrap tabs-inner" id="tabs">${tabs}</div></nav>` : ""}`;
+    ${tabs ? `<nav class="tabs" aria-label="Pages"><div class="wrap tabs-inner" id="tabs">${tabs}</div></nav>` : ""}${sub}`;
   document.getElementById("signout").addEventListener("click", signOut);
   if (window.addThemeToggle) window.addThemeToggle(shell.querySelector(".bar-right"));
-  const current = shell.querySelector('[aria-current="page"]');
+  const current = shell.querySelector('#subtabs [aria-current="page"]');
   if (current && current.scrollIntoView) current.scrollIntoView({ inline: "center", block: "nearest" });
   window.scrollTo(0, 0);
-  // Owners also get the admin page.
+  // Owners also get the admin page, in the account menu (and in the settings pills when they are there).
   const cached = CURRENT_UID && sdCacheGet(CURRENT_UID);
   const adminCheck = cached && typeof cached.admin === "boolean" ? Promise.resolve({ data: cached.admin })
     : sb.rpc("is_admin").then(r => { if (!r.error) sdCacheSet(CURRENT_UID, { admin: r.data === true }); return r; });
   adminCheck.then(({ data }) => {
-    if (data === true && document.getElementById("tabs")) {
-      document.getElementById("tabs").insertAdjacentHTML("beforeend",
-        `<a href="admin.html"${here === "admin.html" ? ' aria-current="page"' : ""}>Admin</a>`);
-      if (here === "admin.html") document.querySelector('#tabs [href="admin.html"]').scrollIntoView({ inline: "center", block: "nearest" });
-    }
+    if (data !== true) return;
+    const link = `<a href="admin.html"${cur("admin.html")}>Admin</a>`;
+    const menu = document.getElementById("menu-links");
+    if (menu) menu.insertAdjacentHTML("beforeend", link);
+    const subs = document.getElementById("subtabs");
+    if (subs && inMenu) subs.insertAdjacentHTML("beforeend", link);
   });
 }
 

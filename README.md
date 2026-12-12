@@ -23,16 +23,35 @@ reply.html        paste a sponsor reply (WhatsApp or email): AI label, amount, c
                   "Save contact"; or label it yourself
 pipeline.html     leads by status, "needs a human" list on top, move leads by hand
 deck.html         upload deck and packages, read them into the knowledge base, ask questions with sources
+deck-builder.html make a 6-slide sponsorship deck from saved data (no AI): inline editing, Copy Deck Text, Print / Save as PDF
+deck-builder.js   slide builder for deck-builder.html (fixed template, gaps instead of guesses)
 history.html      every draft, reply, question, upload and failed run, with filters
 team.html         invite link, join code, WhatsApp share, roles, hand over presidency, remove / leave
 plan.html         usage meters, upgrade to Pro / back to Free (test mode, no payment)
 admin.html        owners only: sign-ups, usage, AI cost and failures per society
-lib.js            shared: Supabase client, app shell (tabs + usage on every page), n8n caller, uploads
+lib.js            shared: Supabase client, app shell (5 main tabs, sub-tab pills, account menu, usage on every page),
+                  n8n caller, uploads
 config.js         the only file you edit: Supabase URL, anon key, Pro price, n8n webhook addresses
 styles.css        phone-first styling
 schema.sql        the whole database for a fresh project (Day 1 + section 8 onwards)
 migrations/       changes to run on the existing live database, oldest first
 ```
+
+## Navigation (12 Dec)
+
+Five main tabs, with related pages as pills under them. Every page keeps its own address.
+
+```
+Desk        app.html
+Leads       leads.html · contacts.html
+Approvals   approvals.html
+Replies     reply.html · pipeline.html · mail.html
+Deck        deck-builder.html (Make a deck) · deck.html (Files & packages)
+Account menu (initial, top right): setup.html (Society profile) · team.html · plan.html · history.html ·
+            admin.html (owners only) · tour.html · reset.html · Sign out
+```
+
+The lists live in `NAV` and `MENU_PAGES` at the top of the app shell in `lib.js`.
 
 ## Roles and plans
 
@@ -301,3 +320,24 @@ the   schema for Wednesday's work.
   source `inbox`.
 - Tests: `tests/t_phone.js` (phone parsing), `tests/browser/qs_test.js` (quick start, Contacts, packages picker; runs
   against `tests/browser/mock-supabase.js`, fictional data), `tests/browser/shoot.js` (screenshots of every page).
+
+## Sponsorship deck generator (feat/sponsorship-deck, no database change)
+
+`deck-builder.html` ("Make a deck" tab, also linked from Deck & packages) builds a 6-slide deck: Cover, About the
+Society & Event, Audience & Brand Fit, Sponsorship Tiers & Deliverables, Expected Reach / Impact, Next Steps & Contact.
+
+- **Data, read only**: `societies` (name, university, contact_email), `society_profile` (society_type, about,
+  sponsor_categories, funding_types, events_planned, past_sponsors, president_name, deadline), `events`, `leads`,
+  `packages` (only those covering the chosen event; empty `event_ids` = every event). Before migration 20261216 the
+  society type and about come from the copy Set-up keeps in the browser (`sd-about:<society id>`).
+- **No AI and no n8n**: a fixed template. Nothing is written to Supabase.
+- **OI-1 guardrails**: an empty society type, about, event description, audience, president or email shows a
+  highlighted gap such as "[Add one or two sentences on what your society does...]". The deck never guesses.
+  Every figure on the reach slide has an "Estimate" badge and a footnote saying it is a projection, not audited.
+- **Editing**: click any text on a slide. Edits are kept in this browser only (`localStorage`, key
+  `sd-deck:<society>:<event>:<lead or general>`); "Reset slide" and "Reset all edits" undo them.
+- **Copy Deck Text** copies every slide as plain text. **Print / Save as PDF** calls `window.print()`; the page's own
+  `@media print` rules print one slide per A4 landscape page with the app bar and buttons hidden. It warns first if
+  gaps are still empty.
+- Deep link: `deck-builder.html?lead=<lead id>` (and optionally `&event=<event id>`).
+- Tests: `tests/browser/deck_builder_test.js` with `tests/browser/mock-deck.js` (fictional data, schema field names).
