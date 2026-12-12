@@ -3,7 +3,7 @@
 -- business society, because nothing in the database said what the society is or does).
 --
 -- STATUS: RUN on production on 12 Dec 2026 (exact time not recorded), with PR #3 (merge commit c3fc05f).
--- The 2-row column check (society_type and about, both text) is still to be recorded in CHANGELOG-day3.md.
+-- 2-row column check passed 13 Dec ~12:29 AM PKT: society_type and about, both text.
 --
 -- What it does (additive only, safe to run twice, nothing existing is changed or deleted):
 --   society_profile.society_type  what kind of society it is (pick list on the site)
