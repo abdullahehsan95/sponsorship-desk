@@ -343,3 +343,27 @@ Society & Event, Audience & Brand Fit, Sponsorship Tiers & Deliverables, Expecte
   gaps are still empty.
 - Deep link: `deck-builder.html?lead=<lead id>` (and optionally `&event=<event id>`).
 - Tests: `tests/browser/deck_builder_test.js` with `tests/browser/mock-deck.js` (fictional data, schema field names).
+
+### 12 Dec upgrades: company tailoring, 3 themes, logo and photos (no database change)
+
+- **Tailor for a specific company (optional)**: pick a lead or type any company and industry, then "Research &
+  Tailor Slides". The page calls `POST /api/deck-tailor` (Vercel function in `api/deck-tailor.js`, read only: no
+  database, storage or n8n). It checks the Supabase sign-in, then asks the course's OpenAI-compatible model for
+  sponsor-fit notes. A "Sponsor Fit Insights" card shows them, slide 1 gets a co-branded subtitle and two slides are
+  added after the audience slide: 4 "Why [Company] × [Society]" and 5 "Activation ideas" (8 slides in all).
+  Leave the box blank and the deck stays the 6-slide general deck.
+  - **Switched off until a key is set**: add `DECK_TAILOR_API_KEY` in Vercel (Settings > Environment Variables),
+    optionally `DECK_TAILOR_BASE_URL` and `DECK_TAILOR_MODEL` (defaults: the endpoint and chat model the n8n
+    workflows use). Without the key the function answers 503 and the page says research isn't switched on, with
+    "Try again". Any other failure also shows "Try again"; the deck is never left half-changed.
+  - **OI-1**: the model has no live web access, so every research line is labelled "AI-suggested · not verified",
+    underlined on the slides until edited, marked "[AI-suggested, check]" in Copy Deck Text, and Print asks you to
+    check them first. It only receives the society facts already saved; society type and about stay gaps if empty.
+  - Kept in this browser: `sd-deck-tailor:<society>`; edits for a tailored deck use `sd-deck:<society>:<event>:co-<company>`.
+- **3 deck themes**: Classic Navy, Editorial Dark, Campus Minimal (`#slides[data-theme]`, CSS variables; choice kept
+  in `sd-deck-theme`). Print keeps theme colours (`print-color-adjust: exact`), one slide per A4 landscape page.
+- **Logo and photos (optional)**: Society logo on slide 1 (`object-fit: contain`), past event photo on slide 2 and
+  audience photo on slide 3 (`object-fit: cover`). Each is shrunk on a `<canvas>` to at most 1200 px (JPEG 0.82; the
+  logo keeps transparency) and kept only in this browser (`sd-deck-img:<society>:<slot>`); nothing is uploaded.
+  "Remove" takes it off. A test deck with all three images prints to about 1.5 MB.
+- Tests: `tests/browser/deck_upgrade_test.js` (83 checks, `/api/deck-tailor` mocked, plus unit checks of the function).

@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Paste a reply · Sponsorship Desk</title>
-  <meta name="theme-color" content="#07080d">
+  <meta name="theme-color" content="#0e0f12">
   <script src="theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Instrument+Serif:ital@0;1&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -18,13 +18,13 @@
     <div id="loading" class="loading">Loading…</div>
     <div id="msg" class="notice" hidden></div>
     <div id="page" hidden>
-      <div class="page-head">
+      <div class="page-head" data-tag="04 · Replies">
         <h1>Paste a sponsor's reply</h1>
         <p>Copy a sponsor's reply from email or WhatsApp and paste it here. The AI marks it interested, declined, wants a call or needs a human, notes any amount, and updates your pipeline.</p>
       </div>
 
       <div class="two-col">
-        <section class="card">
+        <section class="card" data-tag="04.1 · Paste a reply">
           <form id="form" novalidate>
             <div class="row2">
               <div class="field"><label for="lead">Which company replied?</label><select id="lead"></select></div>
@@ -58,7 +58,7 @@
           <div id="result" class="item mt" hidden></div>
         </section>
 
-        <section>
+        <section data-tag="04.2 · Recent replies">
           <h2>Recent replies</h2>
           <div class="stack" id="recent"><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div></div>
         </section>

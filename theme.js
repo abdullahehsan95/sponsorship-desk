@@ -8,7 +8,7 @@
   function apply(t) {
     root.setAttribute("data-theme", t);
     var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute("content", t === "dark" ? "#07080d" : "#f6f6fb");
+    if (m) m.setAttribute("content", t === "dark" ? "#0e0f12" : "#f8f7f4");
   }
   apply(saved() || system());
 

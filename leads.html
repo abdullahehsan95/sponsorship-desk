@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Leads · Sponsorship Desk</title>
-  <meta name="theme-color" content="#07080d">
+  <meta name="theme-color" content="#0e0f12">
   <script src="theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Instrument+Serif:ital@0;1&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -18,20 +18,20 @@
     <div id="loading" class="loading">Loading…</div>
     <div id="msg" class="notice" hidden></div>
     <div id="page" hidden>
-      <div class="page-head">
+      <div class="page-head" data-tag="02 · Pipeline">
         <h1>Leads</h1>
         <p>The companies you want to approach. Import last year's sheet or add them one by one, then let the AI draft a tailored email for each. Nothing is sent until it's approved.</p>
       </div>
 
       <div class="two-col">
         <section>
-          <div class="section-title" style="margin-top:0"><h2>Your leads</h2><span class="meta"><span id="count"></span> <button class="linklike" id="export" type="button" hidden>Download as CSV</button></span></div>
+          <div class="section-title" data-tag="02.1 · Your leads" style="margin-top:0"><h2>Your leads</h2><span class="meta"><span id="count"></span> <button class="linklike" id="export" type="button" hidden>Download as CSV</button></span></div>
           <input id="search" type="search" placeholder="Search companies, contacts or numbers" aria-label="Search leads" style="margin-bottom:12px">
           <div class="stack" id="list"><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div><div class="skel" aria-hidden="true"></div></div>
         </section>
 
         <section>
-        <section class="card" id="import-card">
+        <section class="card" id="import-card" data-tag="02.2 · Import">
           <h2>Import from a spreadsheet</h2>
           <p class="meta">Upload a CSV or Excel file (.xlsx, .xls), for example last year's sponsor list. We find the company, contact, designation, phone (or WhatsApp) and email columns for you, and keep extra numbers in the notes; check them before anything is added. Companies already in your leads are skipped. <a href="#" id="template">Download a template</a></p>
           <div id="imp-msg" class="notice" hidden></div>
@@ -56,7 +56,7 @@
           </div>
         </section>
 
-        <section class="card mt">
+        <section class="card mt" data-tag="02.3 · Add a company">
           <h2>Add a company</h2>
           <div id="form-msg" class="notice" hidden></div>
           <form id="form" novalidate>

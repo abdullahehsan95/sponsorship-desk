@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ask your deck · Sponsorship Desk</title>
-  <meta name="theme-color" content="#07080d">
+  <meta name="theme-color" content="#0e0f12">
   <script src="theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Instrument+Serif:ital@0;1&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -18,14 +18,14 @@
     <div id="loading" class="loading">Loading…</div>
     <div id="msg" class="notice" hidden></div>
     <div id="page" hidden>
-      <div class="page-head">
+      <div class="page-head" data-tag="05 · Files & packages">
         <h1>Your deck and packages</h1>
         <p>Upload your sponsorship deck and past packages. The AI answers only from your own documents and shows which one each answer came from. Drafts use them too.</p>
         <p><a href="deck-builder.html">Make a 6-slide sponsorship deck</a> from your profile, event and packages.</p>
       </div>
 
       <div class="two-col">
-        <section class="card">
+        <section class="card" data-tag="05.1 · Ask your deck">
           <h2>Ask a question</h2>
           <form id="ask-form" novalidate>
             <div class="field">
@@ -39,7 +39,7 @@
         </section>
 
         <section>
-          <div class="card">
+          <div class="card" data-tag="05.2 · Documents">
             <h2>Your documents</h2>
             <div class="dropzone">
               <div class="field">
@@ -55,7 +55,7 @@
         </section>
       </div>
 
-      <section class="card" id="packages" style="margin-bottom:40px">
+      <section class="card" id="packages" data-tag="05.3 · Packages" style="margin-bottom:40px">
         <div class="section-title" style="margin-top:0"><h2>Your packages</h2><span class="meta" id="pk-count"></span></div>
         <p class="meta">The packages you offer sponsors (Title, Gold, a food stall, in-kind...). When you draft a message you can pick one to ask for, and the AI uses its exact name and amount. Optional: without packages the AI picks from your deck.</p>
         <div id="pk-msg" class="notice" hidden></div>

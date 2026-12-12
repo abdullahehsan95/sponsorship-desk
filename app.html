@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Your desk · Sponsorship Desk</title>
-  <meta name="theme-color" content="#07080d">
+  <meta name="theme-color" content="#0e0f12">
   <script src="theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Instrument+Serif:ital@0;1&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -42,7 +42,7 @@
 
     <div id="page" hidden>
       <div class="app-head">
-        <div>
+        <div data-tag="01 · Overview">
           <h1 id="society-name"></h1>
           <span class="badge" id="plan"></span><span class="badge" id="role"></span>
         </div>
@@ -108,21 +108,21 @@
       </section>
 
       <section id="stats-wrap" hidden>
-        <div class="section-title"><h2>At a glance</h2><a href="pipeline.html">Open pipeline</a></div>
+        <div class="section-title" data-tag="01.1 · Pipeline at a glance"><h2>At a glance</h2><a href="pipeline.html">Open pipeline</a></div>
         <div class="stats" id="stats"></div>
         <div class="two-col mt" style="margin-bottom:0">
-          <div class="card"><h3>Leads by status</h3><div class="bars" id="bars-status"></div></div>
-          <div class="card"><h3>Drafts per week</h3><div class="bars" id="bars-weeks"></div></div>
+          <div class="card" data-tag="01.2 · By status"><h3>Leads by status</h3><div class="bars" id="bars-status"></div></div>
+          <div class="card" data-tag="01.3 · Momentum"><h3>Drafts per week</h3><div class="bars" id="bars-weeks"></div></div>
         </div>
       </section>
 
       <div class="two-col mt">
-        <section>
+        <section data-tag="01.4 · Events">
           <h2>Your events</h2>
           <ul class="list" id="events"></ul>
         </section>
 
-        <section class="card">
+        <section class="card" data-tag="01.5 · Add an event">
           <h2>New event</h2>
           <div id="event-msg" class="notice" hidden></div>
           <form id="event-form" novalidate>

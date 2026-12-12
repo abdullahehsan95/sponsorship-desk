@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Make a deck · Sponsorship Desk</title>
-  <meta name="theme-color" content="#07080d">
+  <meta name="theme-color" content="#0e0f12">
   <script src="theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Instrument+Serif:ital@0;1&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
   <style>
     /* Deck builder only. Slides keep one look in both site themes so the screen matches the PDF. */
@@ -36,83 +36,171 @@
     .db-slidebar .linklike { font-size: .82rem; }
     .db-slidebar [hidden] { display: none; }
 
+    /* 12 Dec: three deck themes. Each is a set of slide variables on #slides[data-theme]. Slides keep one look in
+       both site themes so the screen matches the PDF. */
+    .db-slides, .db-slides[data-theme="classic-navy"] {
+      --s-bg: #ffffff; --s-ink: #111318; --s-muted: #5f6269; --s-brand: #1c2b4a; --s-accent: #b5862f; --s-line: #e4e2dc; --s-soft: #f6f4ef;
+      --s-title-font: var(--font-display); --s-title-weight: 400; --s-title-track: -.012em; --s-radius: .9cqw;
+      --s-cover-bg: linear-gradient(150deg, #13203b 0%, #1c2b4a 58%, #24365c 100%); --s-cover-ink: #f5f1e8; --s-cover-muted: rgba(245,241,232,.72); --s-cover-accent: #d9b56a;
+      --s-dark-bg: #1c2b4a; --s-dark-ink: #f5f1e8; --s-dark-accent: #d9b56a; --s-label-bg: #eef0f5;
+      --s-gap-bg: rgba(238, 178, 40, .2); --s-gap-ink: #6d4500; --s-gap-line: #d99a1e; --s-est-bg: #f7ecd2; --s-est-ink: #6d4c0e;
+      --s-ai-bg: #fbe6df; --s-ai-ink: #8c3520; --s-logo-bg: #ffffff;
+    }
+    .db-slides[data-theme="editorial-dark"] {
+      --s-bg: #121317; --s-ink: #f2efe8; --s-muted: #a7a399; --s-brand: #e2836a; --s-accent: #e2bb6a; --s-line: rgba(242,239,232,.14); --s-soft: #1b1c21;
+      --s-title-font: var(--font-display); --s-title-weight: 400; --s-title-track: -.01em; --s-radius: .4cqw;
+      --s-cover-bg: radial-gradient(70% 90% at 100% 0%, rgba(226,131,106,.22), transparent 60%), #0c0d10; --s-cover-ink: #f2efe8; --s-cover-muted: rgba(242,239,232,.66); --s-cover-accent: #e2836a;
+      --s-dark-bg: #f2efe8; --s-dark-ink: #121317; --s-dark-accent: #b5452c; --s-label-bg: rgba(226,131,106,.15);
+      --s-gap-bg: rgba(238, 190, 70, .2); --s-gap-ink: #ffd98a; --s-gap-line: #e2bb6a; --s-est-bg: rgba(226,187,106,.18); --s-est-ink: #ecc77d;
+      --s-ai-bg: rgba(226,131,106,.2); --s-ai-ink: #f4b29f; --s-logo-bg: #f2efe8;
+    }
+    .db-slides[data-theme="campus-minimal"] {
+      --s-bg: #ffffff; --s-ink: #0f1720; --s-muted: #5b6573; --s-brand: #0f7a55; --s-accent: #0f7a55; --s-line: #e3e7ea; --s-soft: #f3f6f5;
+      --s-title-font: var(--font-body); --s-title-weight: 800; --s-title-track: -.035em; --s-radius: 1.8cqw;
+      --s-cover-bg: #ffffff; --s-cover-ink: #0f1720; --s-cover-muted: #5b6573; --s-cover-accent: #0f7a55;
+      --s-dark-bg: #0f7a55; --s-dark-ink: #ffffff; --s-dark-accent: #c9f2df; --s-label-bg: #e3f3ec;
+      --s-gap-bg: rgba(255, 190, 40, .22); --s-gap-ink: #6d4500; --s-gap-line: #e8a530; --s-est-bg: #fff1d6; --s-est-ink: #7a4f00;
+      --s-ai-bg: #e6eefc; --s-ai-ink: #24489a; --s-logo-bg: #f3f6f5;
+    }
     .slide {
-      --s-ink: #14152b; --s-muted: #646a82; --s-brand: #5446e8; --s-brand-2: #0ea5e9; --s-line: #e7e8f1; --s-soft: #f6f6fc;
       container-type: inline-size; aspect-ratio: 16 / 9; width: 100%; position: relative; overflow: hidden;
-      background: #ffffff; color: var(--s-ink); border-radius: 14px; border: 1px solid var(--line);
-      box-shadow: 0 1px 2px rgba(16,18,40,.06), 0 18px 40px -22px rgba(30,24,90,.35);
-      font-family: var(--font-body); line-height: 1.35;
+      background: var(--s-bg); color: var(--s-ink); border-radius: 10px; border: 1px solid var(--line);
+      box-shadow: 0 1px 2px rgba(17,19,24,.06), 0 22px 44px -28px rgba(17,19,24,.4);
+      font-family: var(--font-body); line-height: 1.35; font-variant-numeric: tabular-nums;
     }
     .slide-in { position: absolute; inset: 0; padding: 5cqw 6cqw 7cqw; display: flex; flex-direction: column; justify-content: center; gap: 1cqw; }
-    .s-foot-bar { position: absolute; left: 6cqw; right: 6cqw; bottom: 2.6cqw; display: flex; justify-content: space-between; font-size: 1.15cqw; color: var(--s-muted); letter-spacing: .04em; }
+    .s-foot-bar { position: absolute; left: 6cqw; right: 6cqw; bottom: 2.6cqw; display: flex; justify-content: space-between; font: 500 1.1cqw/1.2 var(--font-mono); color: var(--s-muted); letter-spacing: .04em; }
     .s-foot-bar::before { content: ""; position: absolute; left: 0; right: 0; top: -1.2cqw; height: .1cqw; background: var(--s-line); }
     .slide [contenteditable] { outline: none; border-radius: .5cqw; transition: box-shadow .15s; }
-    .slide [contenteditable]:hover { box-shadow: 0 0 0 .5cqw rgba(84,70,232,.08); background-clip: padding-box; }
-    .slide [contenteditable]:focus { box-shadow: 0 0 0 .25cqw rgba(84,70,232,.55); }
+    .slide [contenteditable]:hover { box-shadow: 0 0 0 .5cqw color-mix(in srgb, var(--s-brand) 10%, transparent); }
+    .slide [contenteditable]:focus { box-shadow: 0 0 0 .25cqw color-mix(in srgb, var(--s-brand) 60%, transparent); }
 
-    .s-kicker { display: flex; align-items: center; gap: 1cqw; font-size: 1.25cqw; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--s-brand); }
-    .s-kicker::before { content: ""; width: 3cqw; height: .35cqw; border-radius: 1cqw; background: linear-gradient(90deg, var(--s-brand), var(--s-brand-2)); flex: none; }
-    .s-title { margin: 0 0 1.4cqw; font-size: 3.7cqw; line-height: 1.08; font-weight: 800; letter-spacing: -.025em; }
+    .s-kicker { display: flex; align-items: center; gap: 1.2cqw; font: 600 1.15cqw/1.2 var(--font-mono); letter-spacing: .18em; text-transform: uppercase; color: var(--s-accent); }
+    .s-kicker::before { content: ""; width: 3.2cqw; height: .14cqw; background: currentColor; flex: none; }
+    .s-title { margin: 0 0 1.4cqw; font-family: var(--s-title-font); font-size: 4.3cqw; line-height: 1.02; font-weight: var(--s-title-weight); letter-spacing: var(--s-title-track); }
     .s-sub { font-size: 2.1cqw; font-weight: 600; }
+    .s-cobrand { font-family: var(--s-title-font); font-style: italic; font-size: 2.3cqw; color: var(--s-cover-accent); }
     .s-para { font-size: 1.7cqw; line-height: 1.5; }
     .s-meta { font-size: 1.35cqw; color: var(--s-muted); }
-    .s-label { align-self: flex-start; font-size: 1.3cqw; font-weight: 700; color: var(--s-brand); background: #eeecff; border-radius: 99px; padding: .4cqw 1.3cqw; }
-    .s-h { font-size: 2.2cqw; font-weight: 800; letter-spacing: -.01em; }
-    .s-bullet { font-size: 1.65cqw; line-height: 1.45; padding-left: 2.4cqw; position: relative; }
-    .s-bullet::before { content: ""; position: absolute; left: .3cqw; top: .75cqw; width: .9cqw; height: .9cqw; border-radius: .25cqw; background: linear-gradient(135deg, var(--s-brand), var(--s-brand-2)); }
+    .s-label { align-self: flex-start; font-size: 1.3cqw; font-weight: 700; letter-spacing: .01em; color: var(--s-brand); background: var(--s-label-bg); border-radius: .4cqw; padding: .55cqw 1.2cqw; }
+    .s-h { font-family: var(--s-title-font); font-weight: var(--s-title-weight); font-size: 2.5cqw; letter-spacing: var(--s-title-track); }
+    .s-bullet { font-size: 1.7cqw; line-height: 1.45; padding-left: 2.6cqw; position: relative; }
+    .s-bullet::before { content: ""; position: absolute; left: .2cqw; top: .95cqw; width: 1.3cqw; height: .16cqw; background: var(--s-accent); }
     .s-foot { font-size: 1.15cqw; color: var(--s-muted); margin-top: 1.6cqw; }
 
     .s-cols { display: grid; grid-template-columns: 1.05fr 1fr; gap: 2.4cqw; min-height: 0; }
-    .s-panel { display: flex; flex-direction: column; gap: 1.1cqw; padding: 2.2cqw 2.4cqw; border-radius: 1.6cqw; background: var(--s-soft); min-height: 14cqw; }
-    .s-panel-label { font-size: 1.1cqw; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--s-muted); }
-    .s-panel.plain { background: transparent; padding: 0.4cqw 0; }
+    .s-panel { display: flex; flex-direction: column; gap: 1.1cqw; padding: 2.2cqw 2.4cqw; border-radius: var(--s-radius); background: var(--s-soft); border: .1cqw solid var(--s-line); min-height: 14cqw; }
+    .s-panel-label { font: 600 1.05cqw/1.2 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--s-muted); }
+    .s-panel.plain { background: transparent; border-color: transparent; padding: 0.4cqw 0; }
 
     .s-statbox { display: flex; flex-direction: column; gap: .5cqw; }
-    .s-stat { font-size: 3.4cqw; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; color: var(--s-brand); }
+    .s-stat { font-size: 3.4cqw; font-weight: 700; letter-spacing: -.035em; line-height: 1.1; color: var(--s-brand); }
     .s-note { font-size: 1.3cqw; color: var(--s-muted); }
-    .s-est { align-self: flex-start; font-size: 1cqw; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #8a5300; background: #fff1d6; border-radius: 99px; padding: .3cqw 1cqw; }
+    .s-est, .s-ai { align-self: flex-start; font: 600 .95cqw/1.3 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--s-est-ink); background: var(--s-est-bg); border-radius: .4cqw; padding: .35cqw 1cqw; }
+    .s-ai { color: var(--s-ai-ink); background: var(--s-ai-bg); }
+    .s-ai-tag { position: absolute; top: 2.4cqw; right: 6cqw; z-index: 2; }
     .s-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.6cqw; }
-    .s-stats .s-statbox { background: var(--s-soft); border-radius: 1.6cqw; padding: 1.8cqw 2.2cqw; }
+    .s-stats .s-statbox { background: var(--s-soft); border: .1cqw solid var(--s-line); border-radius: var(--s-radius); padding: 1.8cqw 2.2cqw; }
     .s-stats .s-stat { font-size: 3cqw; }
     .s-panel .s-stat { font-size: 2.8cqw; }
 
-    .s-tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(19cqw, 1fr)); gap: 1.6cqw; }
-    .s-tier { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: .8cqw; padding: 2.4cqw 2cqw 2cqw; border-radius: 1.6cqw; background: var(--s-soft); }
-    .s-tier::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: .5cqw; background: linear-gradient(90deg, var(--s-brand), var(--s-brand-2)); }
-    .s-tier.top { background: linear-gradient(160deg, #221c5e, #3a32b8 70%, #1677c2); color: #fff; }
-    .s-tier.top .s-tier-price { color: #c9c2ff; }
+    .s-tiers, .s-ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(19cqw, 1fr)); gap: 1.6cqw; }
+    .s-tier, .s-idea { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: .8cqw; padding: 2.4cqw 2cqw 2cqw; border-radius: var(--s-radius); background: var(--s-soft); border: .1cqw solid var(--s-line); }
+    .s-tier::before, .s-idea::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: .4cqw; background: var(--s-accent); }
+    .s-tier.top { background: var(--s-dark-bg); color: var(--s-dark-ink); border-color: transparent; }
+    .s-tier.top .s-tier-price { color: var(--s-dark-accent); }
     .s-tier.top::before { display: none; }
-    .s-tier-name { font-size: 2cqw; font-weight: 800; }
-    .s-tier-price { font-size: 2.4cqw; font-weight: 800; letter-spacing: -.02em; color: var(--s-brand); }
-    .s-tier-includes { font-size: 1.4cqw; line-height: 1.5; opacity: .92; border-top: .1cqw solid rgba(127,127,160,.25); padding-top: .9cqw; }
+    .s-tier-name, .s-idea-title { font-size: 2cqw; font-weight: 700; letter-spacing: -.01em; }
+    .s-idea-title { font-family: var(--s-title-font); font-weight: var(--s-title-weight); font-size: 2.4cqw; }
+    .s-tier-price { font-size: 2.4cqw; font-weight: 700; letter-spacing: -.03em; color: var(--s-brand); }
+    .s-tier-includes, .s-idea-detail { font-size: 1.4cqw; line-height: 1.5; opacity: .92; border-top: .1cqw solid var(--s-line); padding-top: .9cqw; }
+    .s-tier.top .s-tier-includes { border-top-color: color-mix(in srgb, var(--s-dark-ink) 25%, transparent); }
     .slide-tiers.many .s-tier-includes { font-size: 1.2cqw; }
+    .slide-why .s-bullet { font-size: 1.9cqw; padding: 1.2cqw 0 1.2cqw 3cqw; border-bottom: .1cqw solid var(--s-line); }
+    .slide-why .s-bullet::before { top: 2.3cqw; }
 
     .s-steps { counter-reset: step; display: flex; flex-direction: column; gap: 1.6cqw; }
     .s-step { counter-increment: step; position: relative; padding-left: 4.4cqw; font-size: 1.8cqw; font-weight: 600; line-height: 1.35; min-height: 3cqw; display: flex; align-items: center; }
-    .s-step::before { content: counter(step); position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 3cqw; height: 3cqw; border-radius: 50%;
-      display: grid; place-items: center; font-size: 1.4cqw; font-weight: 800; color: #fff; background: linear-gradient(135deg, var(--s-brand), var(--s-brand-2)); }
-    .slide-next .s-panel.r { background: linear-gradient(160deg, #1c1748, #2f2a94 75%, #136aa8); color: #fff; }
-    .slide-next .s-panel.r .s-panel-label { color: rgba(255,255,255,.6); }
-    .slide-next .s-panel.r .s-sub { margin-top: auto; padding-top: 2cqw; font-size: 3cqw; font-weight: 800; }
+    .s-step::before { content: counter(step, decimal-leading-zero); position: absolute; left: 0; top: 50%; transform: translateY(-50%); font: 600 1.3cqw/1 var(--font-mono); color: var(--s-accent); letter-spacing: .08em; }
+    .slide-next .s-panel.r { background: var(--s-dark-bg); color: var(--s-dark-ink); border-color: transparent; }
+    .slide-next .s-panel.r .s-panel-label { color: color-mix(in srgb, var(--s-dark-ink) 60%, transparent); }
+    .slide-next .s-panel.r .s-sub { margin-top: auto; padding-top: 2cqw; font-family: var(--s-title-font); font-size: 3.4cqw; font-weight: var(--s-title-weight); color: var(--s-dark-accent); }
 
     /* Cover */
-    .slide-cover { background: radial-gradient(60% 90% at 100% 0%, rgba(14,165,233,.45), transparent 60%),
-                   radial-gradient(70% 90% at 0% 100%, rgba(124,108,255,.55), transparent 60%), linear-gradient(140deg, #120f33, #241e72 55%, #10457a); color: #fff; }
+    .slide-cover { background: var(--s-cover-bg); color: var(--s-cover-ink); }
     .slide-cover .slide-in { justify-content: center; gap: 1.6cqw; padding: 6cqw 8cqw; }
-    .slide-cover .s-kicker { color: #bdb5ff; }
-    .slide-cover .s-kicker::before { background: linear-gradient(90deg, #bdb5ff, #5fd0ff); }
-    .slide-cover .s-title { font-size: 6.4cqw; margin: 0; }
-    .slide-cover .s-sub { font-size: 2.2cqw; color: rgba(255,255,255,.85); font-weight: 500; }
+    .slide-cover .s-kicker { color: var(--s-cover-accent); }
+    .slide-cover .s-title { font-size: 7.2cqw; margin: 0; }
+    .slide-cover .s-sub { font-size: 2.2cqw; color: var(--s-cover-muted); font-weight: 500; }
     .slide-cover .s-chips { display: flex; flex-wrap: wrap; gap: 1cqw; margin-top: 1.6cqw; }
-    .s-chip { font-size: 1.45cqw; font-weight: 600; padding: .7cqw 1.6cqw; border-radius: 99px; background: rgba(255,255,255,.12); border: .1cqw solid rgba(255,255,255,.22); }
-    .slide-cover .s-meta { color: rgba(255,255,255,.7); }
-    .slide-cover .s-foot-bar { color: rgba(255,255,255,.6); }
-    .slide-cover .s-foot-bar::before { background: rgba(255,255,255,.18); }
+    .s-chip { font-size: 1.45cqw; font-weight: 600; padding: .7cqw 1.6cqw; border-radius: 99px; background: color-mix(in srgb, var(--s-cover-ink) 8%, transparent); border: .1cqw solid color-mix(in srgb, var(--s-cover-ink) 22%, transparent); }
+    .slide-cover .s-meta { color: var(--s-cover-muted); }
+    .slide-cover .s-foot-bar { color: var(--s-cover-muted); }
+    .slide-cover .s-foot-bar::before { background: color-mix(in srgb, var(--s-cover-ink) 18%, transparent); }
+    .db-slides[data-theme="campus-minimal"] .slide-cover { border-top: 1.2cqw solid var(--s-brand); }
+    .db-slides[data-theme="campus-minimal"] .slide-cover .s-kicker::before { height: .5cqw; }
+
+    /* Logo and photos (client-side only) */
+    .s-logo { position: absolute; top: 5.6cqw; right: 6cqw; width: 16cqw; height: 9cqw; padding: 1.2cqw; border-radius: var(--s-radius); background: var(--s-logo-bg); display: grid; place-items: center; z-index: 1; }
+    .s-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .slide.has-photo .slide-in { right: 36%; padding-right: 3.4cqw; }
+    .slide.has-photo .s-foot-bar { right: calc(36% + 3.4cqw); }
+    .s-photo { position: absolute; top: 0; right: 0; bottom: 0; width: 36%; margin: 0; background: var(--s-soft); }
+    .s-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .s-photo figcaption { position: absolute; left: 1.6cqw; bottom: 1.6cqw; font: 600 1cqw/1.3 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: #fff; background: rgba(17,19,24,.55); padding: .4cqw .9cqw; border-radius: .3cqw; }
+    .slide.has-photo .s-cols { grid-template-columns: 1fr; gap: 1.2cqw; }
+    .slide.has-photo .s-panel { min-height: 0; padding: 1.4cqw 1.8cqw; }
+    .slide.has-photo .s-para { font-size: 1.45cqw; }
+    .slide.has-photo .s-title { font-size: 3.6cqw; }
 
     /* Gaps: things the society still has to fill in. Never filled with a guess. */
-    .slide .s-gap { background: rgba(255, 190, 40, .2); color: #7a4b00; box-shadow: inset 0 -.2cqw 0 #e8a530; font-style: italic; font-weight: 500; }
+    .slide .s-gap { background: var(--s-gap-bg); color: var(--s-gap-ink); box-shadow: inset 0 -.2cqw 0 var(--s-gap-line); font-style: italic; font-weight: 500; }
     .slide .s-gap.s-stat { font-size: 2cqw; }
-    .slide-cover .s-gap, .s-tier.top .s-gap, .slide-next .s-panel.r .s-gap { background: rgba(255, 200, 60, .22); color: #ffe2a0; }
+    .slide-cover .s-gap, .s-tier.top .s-gap, .slide-next .s-panel.r .s-gap { background: rgba(255, 200, 60, .22); color: inherit; }
+    /* AI-suggested lines the user hasn't changed yet: dotted underline on screen only */
+    .slide .s-unchecked { text-decoration: underline dotted color-mix(in srgb, var(--s-ai-ink) 70%, transparent); text-decoration-thickness: .15cqw; text-underline-offset: .4cqw; }
+
+    /* Tailor card, insights, theme switcher, photo slots */
+    .db-tailor { margin: 0 0 14px; }
+    .db-tailor h2 { font-size: 1.5rem; margin: 10px 0 2px; }
+    .db-tailor .row3 { display: grid; gap: 12px; grid-template-columns: 1.3fr 1fr auto; align-items: end; margin-top: 12px; }
+    .db-tailor .row3 .field { margin: 0; }
+    .db-tailor .row3 .btn { min-height: 46px; white-space: nowrap; }
+    @media (max-width: 760px) { .db-tailor .row3 { grid-template-columns: 1fr; } }
+    .db-insights { margin-top: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-3); padding: 16px 18px; }
+    .db-insights-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .db-insights-head h3 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 1.45rem; }
+    .ai-badge { font: 600 .62rem/1.5 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+    .db-insights dl { display: grid; grid-template-columns: 150px 1fr; gap: 8px 16px; margin: 0; font-size: .93rem; }
+    .db-insights dt { font: 600 .66rem/1.8 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+    .db-insights dd { margin: 0; }
+    .db-insights ul { margin: 0; padding-left: 18px; }
+    @media (max-width: 560px) { .db-insights dl { grid-template-columns: 1fr; } .db-insights dd { margin-bottom: 6px; } }
+    .db-insights .skel { height: 70px; }
+    .db-themes { display: inline-flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-3); gap: 2px; }
+    .db-themes button { border: 0; background: transparent; color: var(--muted); font: 600 .8rem/1 var(--font-body); padding: 8px 12px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .db-themes button::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 1px rgba(127,127,127,.35); }
+    .db-themes button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+    .db-themes button:hover:not([aria-pressed="true"]) { color: var(--ink); }
+    @media (max-width: 700px) {
+      .db-themes { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 12px; }
+      .db-themes button { justify-content: center; padding: 8px 6px; font-size: .74rem; border-radius: 9px; white-space: normal; text-align: center; line-height: 1.15; }
+      .db-themes button::before { display: none; }
+    }
+    .db-photos { margin: 0 0 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+    .db-photos > summary { cursor: pointer; list-style: none; padding: 12px 16px; font-weight: 600; display: flex; justify-content: space-between; gap: 10px; }
+    .db-photos > summary::-webkit-details-marker { display: none; }
+    .db-photos > summary::after { content: "+"; color: var(--accent); font-size: 1.2rem; line-height: 1; }
+    .db-photos[open] > summary::after { content: "−"; }
+    .db-photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 0 16px 16px; }
+    @media (max-width: 760px) { .db-photo-grid { grid-template-columns: 1fr; } }
+    .db-photo { border: 1px dashed var(--input-line); border-radius: var(--radius-sm); padding: 12px; display: grid; gap: 8px; background: var(--surface-3); }
+    .db-photo b { font-size: .9rem; }
+    .db-photo .thumb { height: 88px; border-radius: 6px; background: var(--surface-2); display: grid; place-items: center; overflow: hidden; color: var(--muted); font-size: .8rem; }
+    .db-photo .thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .db-photo[data-slot="logo"] .thumb img { object-fit: contain; }
+    .db-photo input[type="file"] { padding: 6px; font-size: .85rem; }
+    .db-photo .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 26px; }
 
     @page { size: A4 landscape; margin: 0; }
     @media print {
@@ -124,7 +212,9 @@
       .db-slide { break-after: page; page-break-after: always; break-inside: avoid; }
       .db-slide:last-child { break-after: auto; page-break-after: auto; }
       .slide { width: 297mm; height: 209mm; aspect-ratio: auto; border: 0; border-radius: 0; box-shadow: none; }
-      .slide, .slide * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .db-slides, .slide, .slide * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      #tailor-card, .db-photos, .s-ai-tag { display: none !important; }
+      .slide .s-unchecked { text-decoration: none; }
       .slide [contenteditable]:hover, .slide [contenteditable]:focus { box-shadow: none; }
     }
   </style>
@@ -136,14 +226,31 @@
     <div id="loading" class="loading">Loading…</div>
     <div id="msg" class="notice" hidden></div>
     <div id="page" hidden>
-      <div class="db-head">
+      <div class="db-head" data-tag="05 · Pitch deck">
         <h1>Sponsorship deck</h1>
         <p>Built from your saved profile, event and packages. Click any text on a slide to edit it.</p>
       </div>
 
+      <section class="card db-tailor" id="tailor-card" data-tag="05.1 · Tailor for a specific company (optional)">
+        <h2>Tailor for a specific company</h2>
+        <p class="meta" style="margin:0">Pick one of your leads or type any company. Leave it blank for a general deck. Research notes are AI-suggested from general knowledge, not checked facts: you can edit every line.</p>
+        <div class="row3">
+          <div class="field"><label for="tailor-company">Company</label><input id="tailor-company" list="tailor-leads" maxlength="80" autocomplete="off" placeholder="e.g. Jazz, Nestlé Pakistan"><datalist id="tailor-leads"></datalist></div>
+          <div class="field"><label for="tailor-industry">Industry <span class="hint">(optional)</span></label><input id="tailor-industry" maxlength="60" placeholder="e.g. Telecom, FMCG"></div>
+          <button class="btn" id="tailor-go" type="button">Research &amp; Tailor Slides</button>
+        </div>
+        <div id="tailor-msg" class="notice" hidden></div>
+        <div class="db-insights" id="insights" hidden></div>
+      </section>
+
       <div class="db-actions" id="setup-card">
         <select id="ev" aria-label="Event"></select>
         <select id="lead" aria-label="Company you're pitching"></select>
+        <div class="db-themes" id="deck-theme" role="group" aria-label="Deck theme">
+          <button type="button" data-deck-theme="classic-navy" style="--sw:#1c2b4a">Classic Navy</button>
+          <button type="button" data-deck-theme="editorial-dark" style="--sw:#121317">Editorial Dark</button>
+          <button type="button" data-deck-theme="campus-minimal" style="--sw:#0f7a55">Campus Minimal</button>
+        </div>
         <span class="grow"></span>
         <button type="button" class="db-gaps" id="gaps" hidden title="Jump to the next highlighted gap"></button>
         <button class="btn small ghost" id="copy" type="button">Copy Deck Text</button>
@@ -151,7 +258,16 @@
       </div>
       <p class="db-note">Highlighted lines are gaps for you to fill in: we never make up facts about your society. Edits stay in this browser only, per event and company. <button class="linklike db-more" id="reset-all" type="button">Reset all edits</button></p>
 
-      <div class="db-slides" id="slides"></div>
+      <details class="db-photos" id="photos">
+        <summary>Logo and event photos <span class="hint">(optional · shrunk in this browser, never uploaded)</span></summary>
+        <div class="db-photo-grid">
+          <div class="db-photo" data-slot="logo"><b>Society logo · Slide 1</b><div class="thumb" id="thumb-logo">No logo</div><input type="file" id="img-logo" accept="image/*" aria-label="Society logo"><div class="row"><span class="hint" id="size-logo"></span><button class="linklike" type="button" data-remove="logo" hidden>Remove</button></div></div>
+          <div class="db-photo" data-slot="photo1"><b>Past event photo · Slide 2</b><div class="thumb" id="thumb-photo1">No photo</div><input type="file" id="img-photo1" accept="image/*" aria-label="Past event photo"><div class="row"><span class="hint" id="size-photo1"></span><button class="linklike" type="button" data-remove="photo1" hidden>Remove</button></div></div>
+          <div class="db-photo" data-slot="photo2"><b>Audience photo · Slide 3</b><div class="thumb" id="thumb-photo2">No photo</div><input type="file" id="img-photo2" accept="image/*" aria-label="Audience photo"><div class="row"><span class="hint" id="size-photo2"></span><button class="linklike" type="button" data-remove="photo2" hidden>Remove</button></div></div>
+        </div>
+      </details>
+
+      <div class="db-slides" id="slides" data-theme="classic-navy"></div>
     </div>
   </main>
 
@@ -164,13 +280,17 @@
     const D = window.DeckBuilder;
     let society, profile = null, aboutLocal = null, events = [], leads = [], packages = [];
     let slides = [], edits = {}, storeKey = "";
+    let tailor = null;                       // cleaned research result, or null for general mode
+    const images = { logo: null, photo1: null, photo2: null };
+    const IMG_SLIDE = { logo: "cover", photo1: "about", photo2: "fit" };
+    const IMG_CAPTION = { photo1: "Past event", photo2: "Our audience" };
 
     const currentEvent = () => events.find(e => e.id === $("ev").value) || null;
     const currentLead = () => leads.find(l => l.id === $("lead").value) || null;
 
     function loadEdits() {
       const ev = currentEvent(), lead = currentLead();
-      storeKey = `sd-deck:${society.id}:${ev ? ev.id : "none"}:${lead ? lead.id : "general"}`;
+      storeKey = `sd-deck:${society.id}:${ev ? ev.id : "none"}:${tailor ? "co-" + D.slug(tailor.company) : lead ? lead.id : "general"}`;
       try { edits = JSON.parse(localStorage.getItem(storeKey) || "{}") || {}; } catch (e) { edits = {}; }
     }
     function saveEdits() {
@@ -180,21 +300,24 @@
       } catch (e) {}
     }
 
+    const unchecked = (slide, f) => f.ai && D.fieldText(slide, f, edits).replace(/\s+/g, " ").trim() === f.text;
     function field(slide, f) {
       const tag = f.role === "title" ? "h2" : "div";
       const gap = D.isGap(slide, f, edits);
-      return `<${tag} class="s-${f.role}${gap ? " s-gap" : ""}" contenteditable="true" spellcheck="true" data-k="${slide.id}:${escapeHtml(f.key)}">${escapeHtml(D.fieldText(slide, f, edits))}</${tag}>`;
+      return `<${tag} class="s-${f.role}${gap ? " s-gap" : ""}${unchecked(slide, f) ? " s-unchecked" : ""}" contenteditable="true" spellcheck="true" data-k="${slide.id}:${escapeHtml(f.key)}">${escapeHtml(D.fieldText(slide, f, edits))}</${tag}>`;
     }
     function item(slide, it, i) {
+      if (it.role === "idea") return `<div class="s-idea">${it.parts.map(f => field(slide, f)).join("")}</div>`;
       if (it.role === "tier") return `<div class="s-tier${i === 0 ? " top" : ""}">${it.parts.map(f => field(slide, f)).join("")}</div>`;
       if (it.role === "stat") return `<div class="s-statbox">${it.est ? '<span class="s-est">Estimate</span>' : ""}${field(slide, it)}${it.note ? `<div class="s-note">${escapeHtml(it.note)}</div>` : ""}</div>`;
       return field(slide, it);
     }
     // Groups a slide's items: header lines, then two panels (col left/right), tier cards, stat tiles, chips, steps.
     function slideBody(s) {
-      const head = [], left = [], right = [], tiers = [], stats = [], chips = [], tail = [];
+      const head = [], left = [], right = [], tiers = [], stats = [], chips = [], tail = [], ideas = [];
       s.items.forEach(it => {
         if (it.role === "tier") tiers.push(it);
+        else if (it.role === "idea") ideas.push(it);
         else if (it.col === "left") left.push(it);
         else if (it.col === "right") right.push(it);
         else if (it.role === "stat") stats.push(it);
@@ -214,6 +337,7 @@
         + (chips.length ? `<div class="s-chips">${run(chips)}</div>` : "")
         + (left.length || right.length ? `<div class="s-cols">${panel(left, "l")}${panel(right, "r")}</div>` : "")
         + (tiers.length ? `<div class="s-tiers">${run(tiers)}</div>` : "")
+        + (ideas.length ? `<div class="s-ideas">${run(ideas)}</div>` : "")
         + (stats.length ? `<div class="s-stats">${run(stats)}</div>` : "")
         + run(tail);
     }
@@ -221,10 +345,16 @@
     function slideHtml(s) {
       const tiers = s.items.filter(i => i.role === "tier").length;
       const ev = currentEvent();
+      const photoSlot = s.id === "about" ? "photo1" : s.id === "fit" ? "photo2" : null;
+      const photo = photoSlot && images[photoSlot] ? images[photoSlot].dataUrl : null;
+      const logo = s.id === "cover" && images.logo ? images.logo.dataUrl : null;
       return `<div class="db-slide" data-slide="${s.id}">
         <div class="db-slidebar"><span>${s.n} · ${escapeHtml(s.name)}</span><button class="linklike" type="button" data-reset="${s.id}"${slideEdited(s.id) ? "" : " hidden"}>Reset slide</button></div>
-        <section class="slide slide-${s.id}${tiers > 3 ? " many" : ""}" aria-label="Slide ${s.n}: ${escapeHtml(s.name)}">
+        <section class="slide slide-${s.id}${tiers > 3 ? " many" : ""}${photo ? " has-photo" : ""}" aria-label="Slide ${s.n}: ${escapeHtml(s.name)}">
+          ${s.ai || s.items.some(i => i.ai) ? '<span class="s-ai s-ai-tag" title="Lines from company research. Check them before you send.">AI-suggested · check before sending</span>' : ""}
+          ${logo ? `<div class="s-logo"><img src="${logo}" alt="Society logo"></div>` : ""}
           <div class="slide-in">${slideBody(s)}</div>
+          ${photo ? `<figure class="s-photo"><img src="${photo}" alt="${escapeHtml(IMG_CAPTION[photoSlot])}"><figcaption>${escapeHtml(IMG_CAPTION[photoSlot])}</figcaption></figure>` : ""}
           <div class="s-foot-bar"><span>${escapeHtml(society.name || "")}${ev ? " · " + escapeHtml(ev.name) : ""}</span><span>${s.n} / ${slides.length}</span></div>
         </section></div>`;
     }
@@ -258,7 +388,7 @@
       }
       ["copy", "print"].forEach(id => $(id).disabled = false);
       loadEdits();
-      slides = D.buildDeck({ society, profile, about: aboutLocal, event: ev, lead: currentLead(), packages });
+      slides = D.buildDeck({ society, profile, about: aboutLocal, event: ev, lead: currentLead(), packages, tailor });
       $("slides").innerHTML = slides.map(slideHtml).join("");
       paintGaps();
     }
@@ -269,7 +399,7 @@
       edits[el.dataset.k] = el.innerText.replace(/\n{3,}/g, "\n\n").trim();
       const [sid, key] = el.dataset.k.split(/:(.+)/);
       const s = slides.find(x => x.id === sid), f = s && D.fieldsOf(s).find(x => x.key === key);
-      if (f) el.classList.toggle("s-gap", D.isGap(s, f, edits));
+      if (f) { el.classList.toggle("s-gap", D.isGap(s, f, edits)); el.classList.toggle("s-unchecked", unchecked(s, f)); }
       saveEdits(); paintGaps();
     });
     $("slides").addEventListener("paste", e => {
@@ -297,6 +427,8 @@
     $("print").addEventListener("click", async () => {
       const open = D.openGaps(slides, edits).length;
       if (open && !(await sdConfirm({ title: `${open} gap${open > 1 ? "s are" : " is"} still empty`, message: "Highlighted lines print as they are. Fill them in first, or print anyway to check the layout.", confirmLabel: "Print anyway" }))) return;
+      const ai = D.aiLines(slides, edits);
+      if (ai.length && !(await sdConfirm({ title: `${ai.length} AI-suggested line${ai.length > 1 ? "s" : ""} not checked yet`, message: `Slides ${[...new Set(ai.map(x => x.slide.n))].join(", ")} have lines from company research that you haven't edited. They are suggestions, not checked facts. Read them before you send the deck.`, confirmLabel: "Print anyway" }))) return;
       document.activeElement && document.activeElement.blur && document.activeElement.blur();
       window.print();
     });
@@ -304,8 +436,128 @@
     $("ev").addEventListener("change", render);
     $("lead").addEventListener("change", () => {
       const l = currentLead();
+      // Picking a lead fills the tailor box; a different tailored company stops applying.
+      if (l) $("tailor-company").value = l.company || "";
+      if (tailor && (!l || !D.sameCompany(l.company, tailor.company))) { $("tailor-company").value = l ? l.company : ""; clearTailor(false); }
       if (l && l.event_id && events.some(e => e.id === l.event_id)) $("ev").value = l.event_id;
       render();
+    });
+
+    // ---------- Deck themes (saved in this browser) ----------
+    const THEME_KEY = "sd-deck-theme";
+    function setDeckTheme(t) {
+      if (!D.THEMES.some(([k]) => k === t)) t = "classic-navy";
+      $("slides").setAttribute("data-theme", t);
+      document.querySelectorAll("[data-deck-theme]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.deckTheme === t)));
+      try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+    }
+    $("deck-theme").addEventListener("click", e => { const b = e.target.closest("[data-deck-theme]"); if (b) setDeckTheme(b.dataset.deckTheme); });
+    setDeckTheme((() => { try { return localStorage.getItem(THEME_KEY); } catch (e) { return null; } })() || "classic-navy");
+
+    // ---------- Logo and photos: canvas-compressed in the browser, kept in this browser only ----------
+    const imgKey = slot => `sd-deck-img:${society.id}:${slot}`;
+    function paintSlot(slot) {
+      const img = images[slot];
+      $("thumb-" + slot).innerHTML = img ? `<img src="${img.dataUrl}" alt="">` : (slot === "logo" ? "No logo" : "No photo");
+      $("size-" + slot).textContent = img ? `${img.width}×${img.height} · ${Math.max(1, Math.round(img.bytes / 1024))} KB` : "";
+      document.querySelector(`[data-remove="${slot}"]`).hidden = !img;
+    }
+    function loadImages() {
+      Object.keys(images).forEach(slot => {
+        try { images[slot] = JSON.parse(localStorage.getItem(imgKey(slot)) || "null"); } catch (e) { images[slot] = null; }
+        paintSlot(slot);
+      });
+      if (Object.values(images).some(Boolean)) $("photos").open = true;
+    }
+    Object.keys(images).forEach(slot => {
+      $("img-" + slot).addEventListener("change", async e => {
+        const file = e.target.files && e.target.files[0]; e.target.value = "";
+        if (!file) return;
+        try {
+          images[slot] = await D.compressImage(file, { max: 1200, quality: 0.82, keepAlpha: slot === "logo" });
+        } catch (err) { return sdToast("That file couldn't be read as an image. Try a JPG or PNG.", "error"); }
+        try { localStorage.setItem(imgKey(slot), JSON.stringify(images[slot])); }
+        catch (err) { sdToast("Added for this visit. The browser is out of space to keep it after you leave.", "warn"); }
+        paintSlot(slot); render();
+      });
+    });
+    $("photos").addEventListener("click", e => {
+      const slot = e.target.dataset && e.target.dataset.remove; if (!slot) return;
+      images[slot] = null;
+      try { localStorage.removeItem(imgKey(slot)); } catch (err) {}
+      paintSlot(slot); render();
+    });
+
+    // ---------- Company research and tailoring (optional) ----------
+    const tailorKey = () => `sd-deck-tailor:${society.id}`;
+    function paintInsights(t) {
+      const box = $("insights");
+      if (!t) { box.hidden = true; box.innerHTML = ""; return; }
+      box.hidden = false;
+      const li = a => a.length ? `<ul>${a.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul>` : '<span class="muted">Nothing suggested</span>';
+      box.innerHTML = `<div class="db-insights-head"><h3>Sponsor Fit Insights · ${escapeHtml(t.company)}</h3><span class="ai-badge">AI-suggested · not verified</span></div>
+        <dl>
+          ${t.industry ? `<dt>Industry</dt><dd>${escapeHtml(t.industry)}</dd>` : ""}
+          <dt>Brand focus</dt><dd>${escapeHtml(t.brand_focus || "Not known")}</dd>
+          <dt>Campaign themes</dt><dd>${li(t.campaigns)}</dd>
+          <dt>Audience overlap</dt><dd>${escapeHtml(t.audience_overlap || "Not known")}</dd>
+          <dt>Confidence</dt><dd>${escapeHtml(t.confidence)}${t.confidence === "low" ? " · treat these notes as a starting point only" : ""}</dd>
+        </dl>
+        <p class="fineprint" style="margin:10px 0 0">From the AI model's general knowledge, not a live web search, so it may be out of date or wrong. ${t.caveat ? escapeHtml(t.caveat) + " " : ""}Slide 1's subtitle and slides 4 and 5 now use these notes, marked "AI-suggested" until you edit them. Nothing about your society was filled in.</p>
+        <div class="btn-row"><button class="btn small ghost" type="button" id="tailor-clear">Back to the general deck</button></div>`;
+      $("tailor-clear").addEventListener("click", () => clearTailor(true));
+    }
+    function clearTailor(paint) {
+      tailor = null;
+      try { localStorage.removeItem(tailorKey()); } catch (e) {}
+      paintInsights(null); show($("tailor-msg"), "");
+      if (paint !== false) render();
+    }
+    const TAILOR_ERR = {
+      not_configured: "Company research isn't switched on for this site yet, so this deck stays general. You can still type a company and edit slides by hand.",
+      sign_in_required: "Your sign-in has expired. Sign in again, then try again.",
+      timeout: "The research took too long.",
+    };
+    async function runTailor() {
+      const company = $("tailor-company").value.trim(), industry = $("tailor-industry").value.trim();
+      show($("tailor-msg"), "");
+      if (!company) { show($("tailor-msg"), "Type a company name or pick one of your leads first. Leave it blank to keep the general deck.", "warn"); return; }
+      const lead = leads.find(l => D.sameCompany(l.company, company));
+      if (lead && $("lead").value !== lead.id) { $("lead").value = lead.id; if (lead.event_id && events.some(e => e.id === lead.event_id)) $("ev").value = lead.event_id; }
+      const ev = currentEvent();
+      const typeLabel = (profile && profile.society_type) || (aboutLocal && aboutLocal.society_type) || "";
+      const payload = {
+        company, industry,
+        society: { name: society.name, type: D.SOCIETY_TYPE_LABEL[typeLabel] || typeLabel, about: (profile && profile.about) || (aboutLocal && aboutLocal.about) || "" },
+        event: ev ? { name: ev.name, audience: ev.audience_size } : {},
+        packages: D.packagesForEvent(packages, ev && ev.id).map(p => p.name).filter(Boolean),
+      };
+      setBusy($("tailor-go"), true, "Researching…");
+      $("insights").hidden = false; $("insights").innerHTML = '<div class="skel" aria-hidden="true"></div>';
+      const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 35000);
+      try {
+        const { data } = await sb.auth.getSession();
+        const token = data && data.session ? data.session.access_token : "";
+        const r = await fetch("/api/deck-tailor", { method: "POST", signal: ctrl.signal, headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify(payload) });
+        let j = null; try { j = await r.json(); } catch (e) {}
+        if (!r.ok || !j || !j.ok) throw Object.assign(new Error("tailor"), { code: j && j.error });
+        const t = D.normalizeTailor(j.result, company, industry || j.industry);
+        if (!t) throw Object.assign(new Error("tailor"), { code: "empty" });
+        tailor = t;
+        try { localStorage.setItem(tailorKey(), JSON.stringify(tailor)); } catch (e) {}
+        paintInsights(tailor); render();
+        sdToast(`Slides tailored for ${tailor.company}. Check the AI-suggested lines before you send.`);
+      } catch (e) {
+        paintInsights(tailor);
+        const code = e.name === "AbortError" ? "timeout" : e.code;
+        showRetry($("tailor-msg"), (TAILOR_ERR[code] || "We couldn't research that company just now.") + (tailor ? " Your earlier tailoring is unchanged." : " Your deck stays general."), runTailor, code === "not_configured" ? "warn" : "error");
+      } finally { clearTimeout(timer); setBusy($("tailor-go"), false); }
+    }
+    $("tailor-go").addEventListener("click", runTailor);
+    $("tailor-company").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runTailor(); } });
+    $("tailor-company").addEventListener("change", () => {
+      const l = leads.find(x => D.sameCompany(x.company, $("tailor-company").value));
+      if (l && $("lead").value !== l.id) { $("lead").value = l.id; $("lead").dispatchEvent(new Event("change")); }
     });
 
     async function load() {
@@ -327,6 +579,11 @@
       try { aboutLocal = JSON.parse(localStorage.getItem("sd-about:" + sid) || "null"); } catch (e) { aboutLocal = null; }
 
       $("ev").innerHTML = events.length ? events.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join("") : '<option value="">No events yet</option>';
+      $("tailor-leads").innerHTML = leads.map(l => `<option value="${escapeHtml(l.company)}"></option>`).join("");
+      try { tailor = JSON.parse(localStorage.getItem(tailorKey()) || "null"); } catch (e) { tailor = null; }
+      if (tailor) { $("tailor-company").value = tailor.company; $("tailor-industry").value = tailor.industry || ""; }
+      paintInsights(tailor);
+      loadImages();
       $("lead").innerHTML = '<option value="">General deck (any company)</option>' +
         leads.map(l => `<option value="${l.id}">${escapeHtml(l.company)}</option>`).join("");
 
