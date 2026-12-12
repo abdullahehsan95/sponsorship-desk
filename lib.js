@@ -223,39 +223,67 @@ async function signOut() {
 // App shell: top bar, plan usage on every page, page tabs
 // ---------------------------------------------------------------------
 
-// 12 Dec: 5 main tabs. Related pages show as pills under the tabs; set-once pages live in the account menu.
+// 12 Dec: 5 main tabs, each with an icon. Every main tab has a pill row under it with its pages and 1-2 shortcuts.
 // Every page keeps its own address, so every old link still works.
+const ICON = {
+  desk: '<path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  leads: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/>',
+  approvals: '<rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+  replies: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
+  deck: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8M7 8h6M7 11h4"/>',
+};
+const icon = k => `<svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 const NAV = [
-  { label: "Desk", pages: [["app.html", "Desk"]] },
-  { label: "Leads", pages: [["leads.html", "Leads"], ["contacts.html", "Contacts"]] },
-  { label: "Approvals", pages: [["approvals.html", "Approvals"]] },
-  { label: "Replies", pages: [["reply.html", "Replies"], ["pipeline.html", "Pipeline"], ["mail.html", "Mail record"]] },
-  { label: "Deck", pages: [["deck-builder.html", "Make a deck"], ["deck.html", "Files & packages"]] },
+  { key: "desk", label: "Desk", pages: [["app.html", "Overview"], ["setup.html", "Society profile"], ["team.html", "Team"], ["plan.html", "Plan"], ["history.html", "History"]],
+    actions: [["leads.html#company", "+ Add lead"], ["deck-builder.html", "Make a deck"]] },
+  { key: "leads", label: "Leads", pages: [["leads.html", "Leads"], ["contacts.html", "Contacts"]],
+    actions: [["leads.html#company", "+ Add lead"], ["deck-builder.html", "Make a deck"]] },
+  { key: "approvals", label: "Approvals", pages: [["approvals.html", "Approval queue"]],
+    actions: [["leads.html", "Draft from Leads"], ["reply.html", "Paste a reply"]] },
+  { key: "replies", label: "Replies", pages: [["reply.html", "Paste a reply"], ["pipeline.html", "Pipeline"], ["mail.html", "Mail record"]],
+    actions: [["reply.html", "+ Paste a reply"]] },
+  { key: "deck", label: "Deck", pages: [["deck-builder.html", "Make a deck"], ["deck.html", "Files & packages"]],
+    actions: [["setup.html", "Edit profile"], ["deck.html#packages", "Edit packages"]] },
 ];
-// The account menu's society pages. Admin is added for owners only, after the database check.
+// The account menu keeps the society pages too. Admin is added for owners only, after the database check.
 const MENU_PAGES = [["setup.html", "Society profile"], ["team.html", "Team"], ["plan.html", "Plan and usage"], ["history.html", "History"]];
+
+// Count badges on the main tabs. Pages that already load the numbers call navBadge(); the last value is kept for
+// this browser tab, so the badge also shows on other pages. No extra database calls.
+function navBadge(key, n) {
+  if (CURRENT_UID) { const b = Object.assign({}, (sdCacheGet(CURRENT_UID) || {}).badges); b[key] = n; sdCacheSet(CURRENT_UID, { badges: b }); }
+  const el = document.querySelector(`#tabs [data-key="${key}"] .nav-badge`);
+  if (el) { el.textContent = n > 99 ? "99+" : String(n); el.hidden = !(n > 0); }
+}
+const BADGE_TITLE = { approvals: "drafts waiting for approval", replies: "leads that need a human" };
 
 function renderShell(session, society) {
   const shell = document.getElementById("shell");
   if (!shell) return;
   const here = location.pathname.split("/").pop() || "app.html";
   const cur = h => h === here ? ' aria-current="page"' : "";
-  const group = NAV.find(g => g.pages.some(([h]) => h === here));
-  const inMenu = here === "admin.html" || MENU_PAGES.some(([h]) => h === here);
+  const group = NAV.find(g => g.pages.some(([h]) => h === here)) || (here === "admin.html" ? NAV[0] : null);
+  const badges = (CURRENT_UID && (sdCacheGet(CURRENT_UID) || {}).badges) || {};
   const tabs = society ? NAV.map(g => {
-    const [href] = g.pages[0];
-    return `<a href="${href}"${g === group ? ' aria-current="page"' : ""}>${g.label}</a>`;
+    const n = badges[g.key] || 0;
+    return `<a href="${g.pages[0][0]}" data-key="${g.key}"${g === group ? ' aria-current="page"' : ""}>${icon(g.key)}<span>${g.label}</span>` +
+      (BADGE_TITLE[g.key] ? `<span class="nav-badge" title="${BADGE_TITLE[g.key]}"${n > 0 ? "" : " hidden"}>${n > 99 ? "99+" : n}</span>` : "") + `</a>`;
   }).join("") : "";
-  const pills = !society ? "" : group && group.pages.length > 1 ? group.pages : inMenu ? MENU_PAGES : null;
-  const sub = pills ? `<nav class="subtabs" aria-label="${group ? escapeHtml(group.label) : "Society settings"} pages"><div class="wrap subtabs-inner" id="subtabs">
-      ${pills.map(([h, l]) => `<a href="${h}"${cur(h)}>${escapeHtml(l)}</a>`).join("")}</div></nav>` : "";
+  const acts = group ? group.actions.filter(([h]) => h.split("#")[0] !== here || h.includes("#")) : [];
+  const sub = society && group ? `<nav class="subtabs" aria-label="${escapeHtml(group.label)} pages"><div class="wrap subtabs-inner">
+      <div class="subtabs-pills" id="subtabs">${group.pages.map(([h, l]) => `<a href="${h}"${cur(h)}>${escapeHtml(l)}</a>`).join("")}</div>
+      ${acts.length ? `<div class="subtabs-actions">${acts.map(([h, l], i) => `<a class="btn small${i ? " ghost" : ""}" href="${h}">${escapeHtml(l)}</a>`).join("")}</div>` : ""}
+    </div></nav>` : "";
   shell.className = "top app-top";
   shell.innerHTML = `
     <div class="wrap bar">
-      <a class="logo" href="app.html" aria-label="Sponsorship Desk"><em class="lw">Sponsorship</em> <span>Desk</span></a>
+      <div class="bar-left">
+        <a class="logo" href="app.html" aria-label="Sponsorship Desk"><em class="lw">Sponsorship</em> <span>Desk</span></a>
+        ${society ? `<a class="society-pill" href="setup.html" title="Your society profile"><span class="sp-name">${escapeHtml(society.name)}</span>${ROLE_LABEL[society.role] ? `<b>${ROLE_LABEL[society.role]}</b>` : ""}</a>` : ""}
+      </div>
       <div class="bar-right">
         <a class="usage-pill" id="usage-pill" href="plan.html" hidden></a>
-        <details class="account${inMenu ? " here" : ""}">
+        <details class="account${here === "admin.html" || MENU_PAGES.some(([h]) => h === here) ? " here" : ""}">
           <summary aria-label="Account and society menu">${escapeHtml((session.user.email || "?")[0].toUpperCase())}</summary>
           <div class="account-menu">
             <div class="hint">${escapeHtml(session.user.email)}</div>
@@ -276,7 +304,7 @@ function renderShell(session, society) {
   const current = shell.querySelector('#subtabs [aria-current="page"]');
   if (current && current.scrollIntoView) current.scrollIntoView({ inline: "center", block: "nearest" });
   window.scrollTo(0, 0);
-  // Owners also get the admin page, in the account menu (and in the settings pills when they are there).
+  // Owners also get the admin page: in the account menu, and as a Desk pill.
   const cached = CURRENT_UID && sdCacheGet(CURRENT_UID);
   const adminCheck = cached && typeof cached.admin === "boolean" ? Promise.resolve({ data: cached.admin })
     : sb.rpc("is_admin").then(r => { if (!r.error) sdCacheSet(CURRENT_UID, { admin: r.data === true }); return r; });
@@ -286,7 +314,7 @@ function renderShell(session, society) {
     const menu = document.getElementById("menu-links");
     if (menu) menu.insertAdjacentHTML("beforeend", link);
     const subs = document.getElementById("subtabs");
-    if (subs && inMenu) subs.insertAdjacentHTML("beforeend", link);
+    if (subs && group === NAV[0]) subs.insertAdjacentHTML("beforeend", link);
   });
 }
 

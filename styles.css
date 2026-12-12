@@ -339,25 +339,59 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
   background: var(--grad); animation: grow .4s var(--ease) both;
 }
 @keyframes grow { from { transform: scaleX(0); } }
-/* 12 Dec: sub-tab pills (pages inside a main tab, and the society settings pages) */
-.subtabs { border-top: 1px solid var(--line); background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
-.subtabs-inner { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-top: 7px; padding-bottom: 7px; }
-.subtabs-inner::-webkit-scrollbar { display: none; }
-.subtabs a {
-  white-space: nowrap; padding: 4px 12px; font-size: .8rem; font-weight: 600; color: var(--muted); text-decoration: none;
-  border: 1px solid var(--line); border-radius: var(--radius-pill); transition: color var(--t-fast), background var(--t), border-color var(--t);
+/* 12 Dec: navigation polish. Main tabs with icons and badges; a pill row with shortcuts under them. */
+.bar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.society-pill {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 300px; padding: 5px 6px 5px 12px;
+  border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--card);
+  color: var(--ink); font-size: .8rem; font-weight: 600; text-decoration: none; transition: border-color var(--t), box-shadow var(--t);
 }
-.subtabs a:hover { color: var(--ink); background: var(--surface-2); }
-.subtabs a[aria-current="page"] { color: var(--brand); background: var(--brand-soft); border-color: color-mix(in srgb, var(--brand) 35%, transparent); }
+.society-pill .sp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.society-pill b { font-size: .7rem; font-weight: 700; letter-spacing: .02em; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--muted); }
+.society-pill:hover { border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); box-shadow: var(--glow); }
+.tabs { background: color-mix(in srgb, var(--card) 60%, transparent); }
+.tabs-inner { gap: 4px; }
+.tabs a { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; }
+.nav-ico { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
+.tabs a[aria-current="page"] { font-weight: 700; color: var(--brand); }
+.tabs a[aria-current="page"] .nav-ico { opacity: 1; }
+.nav-badge {
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-grid; place-items: center;
+  font-size: .68rem; font-weight: 700; line-height: 1; background: var(--grad); color: #fff; font-variant-numeric: tabular-nums;
+}
+.nav-badge[hidden] { display: none; }
+.subtabs { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
+.subtabs-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; padding-bottom: 8px; }
+.subtabs-pills { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; min-width: 0; padding: 1px; }
+.subtabs-pills::-webkit-scrollbar { display: none; }
+.subtabs-pills a {
+  white-space: nowrap; padding: 5px 13px; font-size: .82rem; font-weight: 600; color: var(--muted); text-decoration: none;
+  border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--card);
+  transition: color var(--t-fast), background var(--t), border-color var(--t), transform var(--t-fast);
+}
+.subtabs-pills a:hover { color: var(--ink); border-color: color-mix(in srgb, var(--brand) 35%, var(--line)); transform: translateY(-1px); }
+.subtabs-pills a[aria-current="page"] { color: var(--brand); background: var(--brand-soft); border-color: color-mix(in srgb, var(--brand) 40%, transparent); }
+.subtabs-actions { display: flex; gap: 8px; flex: none; }
+.subtabs-actions .btn.small { min-height: 32px; padding: 5px 14px; font-size: .82rem; }
+:target { scroll-margin-top: 170px; }
 .account.here summary { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--brand); }
 .account-menu { background: var(--card); }  /* solid now that the menu is longer: page text must not show through */
 .account-menu .menu-links { display: grid; gap: 2px; border-top: 1px solid var(--line); padding-top: 8px; }
 .account-menu .menu-links a, .account-menu .menu-links .linklike { padding: 5px 8px; margin: 0 -8px; border-radius: 8px; text-decoration: none; text-align: left; }
 .account-menu .menu-links a:hover { background: var(--surface-2); }
 .account-menu .menu-links a[aria-current="page"] { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
-@media (max-width: 440px) {
+@media (max-width: 760px) {
+  .society-pill { display: none; }
+  .subtabs-actions .btn.small + .btn.small { display: none; }   /* one shortcut on small screens */
+}
+@media (max-width: 560px) {
   .tabs-inner { justify-content: space-between; gap: 0; }
-  .tabs a { padding: 7px 9px; font-size: .86rem; }
+  .tabs a { flex-direction: column; gap: 3px; padding: 6px 8px; font-size: .72rem; position: relative; border-radius: 12px; min-width: 62px; }
+  .tabs a[aria-current="page"]::after { bottom: -6px; }
+  .nav-ico { width: 20px; height: 20px; }
+  .tabs .nav-badge { position: absolute; top: 1px; right: calc(50% - 22px); min-width: 16px; height: 16px; font-size: .62rem; }
+  .subtabs-inner { gap: 8px; }
+  .subtabs-pills { -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); padding-right: 18px; }
 }
 .app-top .logo { white-space: nowrap; }
 

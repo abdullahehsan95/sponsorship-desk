@@ -42,6 +42,7 @@
         .eq("society_id", society.id).order("created_at", { ascending: false });
       if (error) return showRetry($("msg"), friendlyError(error), load);
       leads = data;
+      navBadge("replies", leads.filter(l => l.status === "needs_human").length);
       render();
     }
 

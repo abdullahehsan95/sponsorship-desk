@@ -238,6 +238,7 @@
       document.getElementById("stats-wrap").hidden = false;
       const by = k => leadRows.filter(l => l.status === k).length;
       const waiting = draftRows.filter(d => d.status === "pending").length;
+      navBadge("approvals", waiting); navBadge("replies", by("needs_human"));
       document.getElementById("stats").innerHTML = [
         [leadRows.length, "leads"], [waiting, "drafts waiting for approval"],
         [by("interested") + by("wants_call"), "interested or want a call"], [by("needs_human"), "need a human"],

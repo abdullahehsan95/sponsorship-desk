@@ -39,19 +39,21 @@ migrations/       changes to run on the existing live database, oldest first
 
 ## Navigation (12 Dec)
 
-Five main tabs, with related pages as pills under them. Every page keeps its own address.
+Five main tabs with icons. Under the active tab, a pill row shows that tab's pages plus 1-2 shortcut buttons.
+Every page keeps its own address.
 
 ```
-Desk        app.html
+Desk        app.html (Overview) · setup.html (Society profile) · team.html · plan.html · history.html · admin.html (owners)
 Leads       leads.html · contacts.html
-Approvals   approvals.html
-Replies     reply.html · pipeline.html · mail.html
+Approvals   approvals.html                       badge: drafts waiting for approval
+Replies     reply.html · pipeline.html · mail.html   badge: leads that need a human
 Deck        deck-builder.html (Make a deck) · deck.html (Files & packages)
-Account menu (initial, top right): setup.html (Society profile) · team.html · plan.html · history.html ·
-            admin.html (owners only) · tour.html · reset.html · Sign out
+Account menu (initial, top right): Society profile · Team · Plan · History · Admin (owners) · How it works ·
+            Change password · Sign out
 ```
 
-The lists live in `NAV` and `MENU_PAGES` at the top of the app shell in `lib.js`.
+The lists live in `NAV` and `MENU_PAGES` in the app shell in `lib.js`. Badges use numbers the Desk, Approvals and
+Pipeline pages already load (`navBadge()`); the last value is kept for the browser tab, so no extra queries run.
 
 ## Roles and plans
 

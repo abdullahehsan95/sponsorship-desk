@@ -68,6 +68,7 @@
       if (colErr(error)) ({ data, error } = await selectWithFallback("drafts", full, base, build));
       if (error) return showRetry(msg, friendlyError(error), load);
       drafts = data;
+      navBadge("approvals", drafts.filter(d => d.status === "pending").length);
       await loadSendInfo();
       render();
     }
