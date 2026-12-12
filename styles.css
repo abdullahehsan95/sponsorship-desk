@@ -339,6 +339,26 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
   background: var(--grad); animation: grow .4s var(--ease) both;
 }
 @keyframes grow { from { transform: scaleX(0); } }
+/* 12 Dec: sub-tab pills (pages inside a main tab, and the society settings pages) */
+.subtabs { border-top: 1px solid var(--line); background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
+.subtabs-inner { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-top: 7px; padding-bottom: 7px; }
+.subtabs-inner::-webkit-scrollbar { display: none; }
+.subtabs a {
+  white-space: nowrap; padding: 4px 12px; font-size: .8rem; font-weight: 600; color: var(--muted); text-decoration: none;
+  border: 1px solid var(--line); border-radius: var(--radius-pill); transition: color var(--t-fast), background var(--t), border-color var(--t);
+}
+.subtabs a:hover { color: var(--ink); background: var(--surface-2); }
+.subtabs a[aria-current="page"] { color: var(--brand); background: var(--brand-soft); border-color: color-mix(in srgb, var(--brand) 35%, transparent); }
+.account.here summary { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--brand); }
+.account-menu { background: var(--card); }  /* solid now that the menu is longer: page text must not show through */
+.account-menu .menu-links { display: grid; gap: 2px; border-top: 1px solid var(--line); padding-top: 8px; }
+.account-menu .menu-links a, .account-menu .menu-links .linklike { padding: 5px 8px; margin: 0 -8px; border-radius: 8px; text-decoration: none; text-align: left; }
+.account-menu .menu-links a:hover { background: var(--surface-2); }
+.account-menu .menu-links a[aria-current="page"] { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+@media (max-width: 440px) {
+  .tabs-inner { justify-content: space-between; gap: 0; }
+  .tabs a { padding: 7px 9px; font-size: .86rem; }
+}
 .app-top .logo { white-space: nowrap; }
 
 /* Page header */

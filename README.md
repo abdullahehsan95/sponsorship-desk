@@ -29,12 +29,29 @@ history.html      every draft, reply, question, upload and failed run, with filt
 team.html         invite link, join code, WhatsApp share, roles, hand over presidency, remove / leave
 plan.html         usage meters, upgrade to Pro / back to Free (test mode, no payment)
 admin.html        owners only: sign-ups, usage, AI cost and failures per society
-lib.js            shared: Supabase client, app shell (tabs + usage on every page), n8n caller, uploads
+lib.js            shared: Supabase client, app shell (5 main tabs, sub-tab pills, account menu, usage on every page),
+                  n8n caller, uploads
 config.js         the only file you edit: Supabase URL, anon key, Pro price, n8n webhook addresses
 styles.css        phone-first styling
 schema.sql        the whole database for a fresh project (Day 1 + section 8 onwards)
 migrations/       changes to run on the existing live database, oldest first
 ```
+
+## Navigation (12 Dec)
+
+Five main tabs, with related pages as pills under them. Every page keeps its own address.
+
+```
+Desk        app.html
+Leads       leads.html · contacts.html
+Approvals   approvals.html
+Replies     reply.html · pipeline.html · mail.html
+Deck        deck-builder.html (Make a deck) · deck.html (Files & packages)
+Account menu (initial, top right): setup.html (Society profile) · team.html · plan.html · history.html ·
+            admin.html (owners only) · tour.html · reset.html · Sign out
+```
+
+The lists live in `NAV` and `MENU_PAGES` at the top of the app shell in `lib.js`.
 
 ## Roles and plans
 

@@ -336,7 +336,7 @@
         qsDeckRead = true;
       } catch (err) {
         // The file IS stored, but the AI can't use it until it is read.
-        show(box, `\u201c${f.name}\u201d was uploaded, but the AI couldn't read it: ${err.friendly || friendlyError(err)} Try again on the Deck & packages page, or tap \u201cContinue without a deck\u201d.`, "warn");
+        show(box, `\u201c${f.name}\u201d was uploaded, but the AI couldn't read it: ${err.friendly || friendlyError(err)} Try again on the Files & packages page (Deck tab), or tap \u201cContinue without a deck\u201d.`, "warn");
       }
       setBusy(b, false); qsRefresh();
     });

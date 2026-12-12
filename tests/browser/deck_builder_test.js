@@ -58,7 +58,8 @@ const t = (c, m) => { c ? ok++ : (fail++, console.log('FAIL', m)); };
   // 2. Full data, general deck
   let p = await open();
   t((await p.$$('.slide')).length === 6, 'renders 6 slides');
-  t(await p.isVisible('#tabs [href="deck-builder.html"][aria-current="page"]'), 'Make a deck tab is current');
+  t(await p.isVisible('#tabs [href="deck-builder.html"][aria-current="page"]'), 'Deck tab is current');
+  t(await p.isVisible('#subtabs [href="deck-builder.html"][aria-current="page"]'), 'Make a deck pill is current');
   t(/Student Film Festival/.test(await textOf(p, '.slide-cover')), 'cover has event name');
   t(/Film and media society/.test(await textOf(p, '.slide-about')), 'about slide shows saved society type');
   t(/screen and make short films/.test(await textOf(p, '.slide-about')), 'about slide shows saved about');

@@ -111,7 +111,7 @@
       T("kicker", "kicker", "Sponsorship tiers"),
       T("title", "title", "Tiers and deliverables"),
     ];
-    if (!pkgs.length) tiers.push(G("none", "para", "[No packages saved for this event yet. Add them on the Deck & packages page.]"));
+    if (!pkgs.length) tiers.push(G("none", "para", "[No packages saved for this event yet. Add them on the Files & packages page (Deck tab).]"));
     pkgs.forEach((x, i) => {
       const amount = num(x.amount);
       tiers.push({
