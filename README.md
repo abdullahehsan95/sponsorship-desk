@@ -353,8 +353,9 @@ Society & Event, Audience & Brand Fit, Sponsorship Tiers & Deliverables, Expecte
   added after the audience slide: 4 "Why [Company] × [Society]" and 5 "Activation ideas" (8 slides in all).
   Leave the box blank and the deck stays the 6-slide general deck.
   - **Switched off until a key is set**: add `DECK_TAILOR_API_KEY` in Vercel (Settings > Environment Variables),
-    optionally `DECK_TAILOR_BASE_URL` and `DECK_TAILOR_MODEL` (defaults: the endpoint and chat model the n8n
-    workflows use). Without the key the function answers 503 and the page says research isn't switched on, with
+    optionally `DECK_TAILOR_BASE_URL` (default `https://ai-120oss.devplusops.com/v1`, the endpoint the n8n
+    workflows use) and `DECK_TAILOR_MODEL` (if not set, the first chat model listed at `<base URL>/models`;
+    names containing "embed" are skipped). Without the key the function answers 503 and the page says research isn't switched on, with
     "Try again". Any other failure also shows "Try again"; the deck is never left half-changed.
   - **OI-1**: the model has no live web access, so every research line is labelled "AI-suggested · not verified",
     underlined on the slides until edited, marked "[AI-suggested, check]" in Copy Deck Text, and Print asks you to

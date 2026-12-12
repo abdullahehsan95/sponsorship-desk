@@ -7,7 +7,8 @@
 // Until then it answers 503 { error: "not_configured" } and the page shows "Try again".
 //   DECK_TAILOR_API_KEY   required. Key for the model endpoint below.
 //   DECK_TAILOR_BASE_URL  optional. OpenAI-compatible base URL. Default: the course endpoint the n8n workflows use.
-//   DECK_TAILOR_MODEL     optional. Default: the chat model the n8n workflows use.
+//   DECK_TAILOR_MODEL     optional. If not set, the first chat model listed at ${BASE_URL}/models is used
+//                         (models whose name says "embed" are skipped; the choice is cached per warm instance).
 // Only signed-in Sponsorship Desk users can call it: the Supabase access token is checked first.
 //
 // What the model is told: it has no live web access, so everything it says about the company is general
@@ -16,8 +17,24 @@
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://dnaxphjuutotlwihtvhc.supabase.co";
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY ||
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRuYXhwaGp1dXRvdGx3aWh0dmhjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3NDUzOTcsImV4cCI6MjExMjMyMTM5N30.r5mi7AxYYy2xnl7cSYBi6oMHiNURIzHXoJmqX84uOHc";
-const BASE_URL = (process.env.DECK_TAILOR_BASE_URL || "https://ai-120oss.devplusops.com/v1").replace(/\/+$/, "");
-const MODEL = process.env.DECK_TAILOR_MODEL || "qwen36-35b-a3b";
+const DEFAULT_BASE_URL = "https://ai-120oss.devplusops.com/v1";
+const baseUrl = env => String(env.DECK_TAILOR_BASE_URL || DEFAULT_BASE_URL).trim().replace(/\/+$/, "");
+
+// The model to use: DECK_TAILOR_MODEL, or the first chat model the endpoint lists. Cached per base URL.
+const modelCache = new Map();
+async function pickModel(env, base, key, fetchImpl, signal) {
+  const set = String(env.DECK_TAILOR_MODEL || "").trim();
+  if (set) return set;
+  if (modelCache.has(base)) return modelCache.get(base);
+  const r = await fetchImpl(`${base}/models`, { signal, headers: { Authorization: `Bearer ${key}` } });
+  if (!r.ok) throw Object.assign(new Error("models"), { code: "models_error", status: r.status });
+  const j = await r.json();
+  const ids = (j && Array.isArray(j.data) ? j.data : []).map(m => m && m.id).filter(id => typeof id === "string" && id);
+  const id = ids.find(x => !/embed/i.test(x)) || null;
+  if (!id) throw Object.assign(new Error("models"), { code: "no_model" });
+  modelCache.set(base, id);
+  return id;
+}
 const TIMEOUT_MS = 25000;
 
 const str = (v, n) => (v == null ? "" : String(v).replace(/\s+/g, " ").trim().slice(0, n));
@@ -82,7 +99,9 @@ function parseJson(text) {
 
 async function handler(req, res, deps) {
   const fetchImpl = (deps && deps.fetch) || fetch;
-  const key = (deps && "key" in deps) ? deps.key : process.env.DECK_TAILOR_API_KEY;
+  const env = (deps && deps.env) || process.env;
+  const key = String(((deps && "key" in deps) ? deps.key : env.DECK_TAILOR_API_KEY) || "").trim();
+  const BASE_URL = baseUrl(env);
   if (req.method !== "POST") { res.setHeader && res.setHeader("Allow", "POST"); return send(res, 405, { error: "method_not_allowed" }); }
   const token = str((req.headers && (req.headers.authorization || req.headers.Authorization)) || "", 4000).replace(/^Bearer\s+/i, "");
   if (!(await signedIn(token, fetchImpl))) return send(res, 401, { error: "sign_in_required" });
@@ -92,6 +111,10 @@ async function handler(req, res, deps) {
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  let MODEL;
+  try {
+    MODEL = await pickModel(env, BASE_URL, key, fetchImpl, ctrl.signal);
+  } catch (e) { clearTimeout(timer); return send(res, e && e.name === "AbortError" ? 504 : 502, { error: e && e.name === "AbortError" ? "timeout" : (e.code || "models_error"), status: e.status }); }
   try {
     const r = await fetchImpl(`${BASE_URL}/chat/completions`, {
       method: "POST", signal: ctrl.signal,
@@ -112,3 +135,6 @@ module.exports = (req, res) => handler(req, res);
 module.exports.handler = handler;
 module.exports.parseJson = parseJson;
 module.exports.prompt = prompt;
+module.exports.pickModel = pickModel;
+module.exports.baseUrl = baseUrl;
+module.exports._modelCache = modelCache;

@@ -61,11 +61,33 @@ const RESULT = {
   const off = await call('POST', { authorization: 'Bearer good' }, { company: 'Jazz' }, { fetch: fetchOk, key: '' });
   t(off.status === 503 && off.json.error === 'not_configured', 'api: 503 not_configured without a key');
   t((await call('POST', { authorization: 'Bearer good' }, { company: '' }, { fetch: fetchOk, key: 'k' })).status === 400, 'api: company required');
-  const good = await call('POST', { authorization: 'Bearer good' }, { company: 'Jazz', society: { name: 'Soc' } }, { fetch: fetchOk, key: 'k' });
+  const good = await call('POST', { authorization: 'Bearer good' }, { company: 'Jazz', society: { name: 'Soc' } }, { fetch: fetchOk, key: 'k', env: { DECK_TAILOR_MODEL: 'm' } });
   t(good.status === 200 && good.json.result.why_points.length === 5 && good.json.source === 'ai_general_knowledge', 'api: parses model JSON (think tags stripped)');
   const p = API.prompt({ company: 'Jazz', society: { name: 'Soc' } });
   t(/NOT SAVED\. Do not guess/.test(p[1].content) && /NO live web access/.test(p[0].content), 'api: prompt forbids guessing society facts and says no web access');
-  const bad = await call('POST', { authorization: 'Bearer good' }, { company: 'Jazz' }, { fetch: async (u) => u.includes('/auth/') ? { ok: true, json: async () => ({ id: 'u' }) } : { ok: false, status: 500 }, key: 'k' });
+  // Settings: base URL default and override, model from DECK_TAILOR_MODEL or the first chat model listed
+  t(API.baseUrl({}) === 'https://ai-120oss.devplusops.com/v1' && API.baseUrl({ DECK_TAILOR_BASE_URL: 'https://x.example/v1/ ' }) === 'https://x.example/v1', 'api: base URL default and override');
+  const seen = [];
+  const fetchModels = async (url, o) => {
+    seen.push(url);
+    if (url.includes('/auth/v1/user')) return { ok: true, json: async () => ({ id: 'u1' }) };
+    if (url.endsWith('/models')) return { ok: true, json: async () => ({ data: [{ id: 'embed' }, { id: 'first-chat' }, { id: 'second-chat' }] }) };
+    seen.push(JSON.parse(o.body).model);
+    return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(RESULT) } }] }) };
+  };
+  const auto = await call('POST', { authorization: 'Bearer good' }, { company: 'Jazz' }, { fetch: fetchModels, env: { DECK_TAILOR_API_KEY: 'k', DECK_TAILOR_BASE_URL: 'https://m.example/v1' } });
+  t(auto.status === 200 && auto.json.model === 'first-chat' && seen.includes('https://m.example/v1/models') && seen.includes('https://m.example/v1/chat/completions'), 'api: no DECK_TAILOR_MODEL -> first chat model from /models (embed skipped)');
+  seen.length = 0;
+  await call('POST', { authorization: 'Bearer good' }, { company: 'Jazz' }, { fetch: fetchModels, env: { DECK_TAILOR_API_KEY: 'k', DECK_TAILOR_BASE_URL: 'https://m.example/v1' } });
+  t(!seen.some(u => String(u).endsWith('/models')) && seen.includes('first-chat'), 'api: model choice cached between calls');
+  seen.length = 0;
+  const fixed = await call('POST', { authorization: 'Bearer good' }, { company: 'Jazz' }, { fetch: fetchModels, env: { DECK_TAILOR_API_KEY: 'k', DECK_TAILOR_MODEL: 'my-model' } });
+  t(fixed.json.model === 'my-model' && !seen.some(u => String(u).endsWith('/models')) && seen.includes('https://ai-120oss.devplusops.com/v1/chat/completions'), 'api: DECK_TAILOR_MODEL wins, default base URL used');
+  const noModels = await call('POST', { authorization: 'Bearer good' }, { company: 'Jazz' }, { fetch: async u => u.includes('/auth/') ? { ok: true, json: async () => ({ id: 'u' }) } : { ok: true, json: async () => ({ data: [{ id: 'embed' }] }) }, env: { DECK_TAILOR_API_KEY: 'k', DECK_TAILOR_BASE_URL: 'https://none.example/v1' } });
+  t(noModels.status === 502 && noModels.json.error === 'no_model', 'api: no chat model listed -> 502 no_model');
+  const offEnv = await call('POST', { authorization: 'Bearer good' }, { company: 'Jazz' }, { fetch: fetchModels, env: {} });
+  t(offEnv.status === 503, 'api: no DECK_TAILOR_API_KEY in env -> 503');
+  const bad = await call('POST', { authorization: 'Bearer good' }, { company: 'Jazz' }, { fetch: async (u) => u.includes('/auth/') ? { ok: true, json: async () => ({ id: 'u' }) } : { ok: false, status: 500 }, key: 'k', env: { DECK_TAILOR_MODEL: 'm' } });
   t(bad.status === 502, 'api: model failure is a 502');
   await browser();
 })();
