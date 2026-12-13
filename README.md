@@ -15,7 +15,8 @@ reset.html        forgot password + change password
 app.html          Your desk: getting-started checklist, at-a-glance numbers, charts, events
 setup.html        set-up wizard: 5 steps + review, "use a sample society", saved at every step
 leads.html        add companies one at a time, or import a CSV/Excel sheet or pasted rows (column check, duplicates
-                  skipped), download leads as CSV; "Draft with AI" (WhatsApp or email; English, Roman Urdu or mixed; optional ask) or write it yourself
+                  skipped), download leads as CSV; "Draft with AI" (WhatsApp or email; English, Roman Urdu, mixed or Urdu
+                  script; optional ask) or write it yourself; "Use <email>" when an email is hidden in the contact name or notes
 import.js         spreadsheet import helpers for leads.html (loads the SheetJS reader only when someone imports)
 approvals.html    approval queue: edit, approve, reject; email: copy / open in email app; WhatsApp: Open in WhatsApp
                   (wa.me link with the number and approved text); mark as sent
@@ -23,7 +24,8 @@ reply.html        paste a sponsor reply (WhatsApp or email): AI label, amount, c
                   "Save contact"; or label it yourself
 pipeline.html     leads by status, "needs a human" list on top, move leads by hand
 deck.html         upload deck and packages, read them into the knowledge base, ask questions with sources
-deck-builder.html make a 6-slide sponsorship deck from saved data (no AI): inline editing, Copy Deck Text, Print / Save as PDF
+deck-builder.html make a 6-slide sponsorship deck from saved data (no AI): inline editing, Copy Deck Text, Print / Save as PDF;
+                  optional company tailoring (8 slides, AI-suggested, via api/deck-tailor.js)
 deck-builder.js   slide builder for deck-builder.html (fixed template, gaps instead of guesses)
 history.html      every draft, reply, question, upload and failed run, with filters
 team.html         invite link, join code, WhatsApp share, roles, hand over presidency, remove / leave
@@ -368,3 +370,18 @@ Society & Event, Audience & Brand Fit, Sponsorship Tiers & Deliverables, Expecte
   logo keeps transparency) and kept only in this browser (`sd-deck-img:<society>:<slot>`); nothing is uploaded.
   "Remove" takes it off. A test deck with all three images prints to about 1.5 MB.
 - Tests: `tests/browser/deck_upgrade_test.js` (83 checks, `/api/deck-tailor` mocked, plus unit checks of the function).
+
+## 13 December: lead card emails and site-wide edge cases (no database change)
+
+- **Lead cards** (`9d815fb`): when a lead and its contacts have no email but one appears in `contact_name` or `notes`
+  (messy CSV imports), the "No email for X yet" warning offers **Use <email>**, which saves it to `leads.contact_email`
+  only when clicked. Long notes clamp to 3 lines with Show more / Show less. Test: `tests/browser/lead_card_test.js`.
+- **Site-wide audit** (`cbcc810`): "null"/"undefined"/"N/A" values hidden; long unbroken names wrap at 375 px;
+  duplicate companies matched ignoring case, spacing, punctuation and "Pvt Ltd"; deep links focus the item after
+  loading; one request at a time on every AI and insert button; unsaved "About your society" text survives a refresh;
+  long replies, mail and deck answers clamp; stack-trace errors from n8n shown as a plain message; sturdier JSON
+  parsing in `/api/deck-tailor`; contrast fixes. Test: `tests/browser/audit_test.js` (181 checks).
+- **Deck tailoring status:** `DECK_TAILOR_API_KEY` was set in Vercel on 13 Dec. The research comes from the model's
+  general knowledge, not a web search, and `/api/deck-tailor` writes no `ai_runs` row.
+- **Languages:** drafts support English, Roman Urdu, mixed and Urdu script. Punjabi is **not** supported: it would
+  need workflow 1 and the `drafts_language_check` constraint to accept it.
