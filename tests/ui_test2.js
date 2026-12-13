@@ -8,6 +8,7 @@ function page(file,{data,calls,wf,search=''}){
       insert(row){ calls.push(['insert',t,row]); const r={error:null}; return Object.assign(Promise.resolve(r),{select(){return {single:()=>Promise.resolve({data:{id:'new1',...row},error:null})}}}) },
       update(row){ calls.push(['update',t,row]); const u={eq(){ return Object.assign(Promise.resolve({error:null}),{select(){return {single:()=>Promise.resolve({data:{id:'x',status:row.status||'pending'},error:null})}}}) }}; return u; } };
       q.then=(res,rej)=>Promise.resolve({data:data[t]||[],error:null}).then(res,rej); return q; },
+    rpc:async()=>({data:null,error:{code:'PGRST202',message:'Could not find the function'}}),   // 13 Dec: the page now asks for the send status (P0-8); answer "no P0-8"
     auth:{getSession:async()=>({data:{session:{access_token:'tok'}}})} };
   let html=fs.readFileSync(path.join(SITE,file),'utf8')
    .replace('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>',`<script>window.supabase={createClient:()=>window.__sb}</script>`)
@@ -44,14 +45,15 @@ function page(file,{data,calls,wf,search=''}){
  const a=$('d-d1').querySelector('a.btn'); console.log('wa href',a&&a.href);
  ok(a&&a.textContent.includes('Open in WhatsApp')&&a.href.startsWith('https://wa.me/923005550001?text=Salam%20Sara'),'wa link');
  ok($('s-d1').closest('.field').hidden,'subject hidden for wa'); ok($('d-d1').textContent.includes('WhatsApp message'),'wa label');
- ok($('d-d2').querySelector('a[href^="mailto:"]'),'email still mailto'); ok(!$('d-d2').textContent.includes('Open in WhatsApp'),'email no wa');
- $('d-d1').querySelector('[data-act="mark"]').click(); await sleep(50);
+ // 13 Dec: test mode is on (P0-8), so emails have no mailto and say why.
+ ok(!$('d-d2').querySelector('a[href^="mailto:"]')&&$('d-d2').querySelector('[data-role="test-note"]'),'email: no mailto in test mode'); ok(!$('d-d2').textContent.includes('Open in WhatsApp'),'email no wa');
+ $('d-d1').querySelector('[data-act="mark"]').click(); await sleep(30); w.document.querySelector('[data-sd="yes"]').click(); await sleep(50);   // P0-2 in-site dialog
  ok(calls.some(c=>c[0]==='update'&&c[1]==='drafts'&&c[2].status==='sent'),'mark sent');
  w.document.querySelector('[data-tab="pending"]').click(); await sleep(20);
  $('b-d3').value='Salam ji, edited'; $('d-d3').querySelector('[data-act="approve"]').click(); await sleep(50);
  const up=calls.filter(c=>c[0]==='update'&&c[1]==='drafts'); console.log(JSON.stringify(up.slice(-2)));
  ok(up.some(c=>c[2].subject===null&&c[2].body==='Salam ji, edited'),'approve keeps null subject');
- ok(calls.some(c=>c[0]==='alert'&&/WhatsApp number/.test(c[1])),'no-number alert');
+ ok(/WhatsApp number/.test((w.document.getElementById('sd-toasts')||{}).textContent||''),'no-number toast (P0-2 replaced alert)');
  // ---- reply
  calls=[]; w=page('reply.html',{calls,search:'?lead=l1',data:{leads:[{id:'l1',company:'Pepsi',status:'contacted',contact_phone:null,contact_email:null,contact_name:null}],replies:[]},
    wf:{classify_reply:{ok:true,label:'interested',amount:600000,confidence:0.9,flagged:false,reply_id:'r1',contacts:[{name:'Bilal Khan',designation:'Brand Manager',phone:'0321 5550002',email:null},{name:'Hina',designation:null,phone:null,email:null}]}}});

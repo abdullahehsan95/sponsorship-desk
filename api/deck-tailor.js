@@ -27,8 +27,8 @@ async function pickModel(env, base, key, fetchImpl, signal) {
   if (set) return set;
   if (modelCache.has(base)) return modelCache.get(base);
   const r = await fetchImpl(`${base}/models`, { signal, headers: { Authorization: `Bearer ${key}` } });
-  if (!r.ok) throw Object.assign(new Error("models"), { code: "models_error", status: r.status });
-  const j = await r.json();
+  if (!r.ok) throw Object.assign(new Error("models"), { code: r.status === 401 || r.status === 403 ? "model_auth" : "models_error", status: r.status });
+  let j = null; try { j = await r.json(); } catch (e) { throw Object.assign(new Error("models"), { code: "models_error" }); }
   const ids = (j && Array.isArray(j.data) ? j.data : []).map(m => m && m.id).filter(id => typeof id === "string" && id);
   const id = ids.find(x => !/embed/i.test(x)) || null;
   if (!id) throw Object.assign(new Error("models"), { code: "no_model" });
@@ -89,51 +89,121 @@ function prompt(input) {
   ];
 }
 
+// The model's reply as an object, or null. Handles: plain JSON; ```json ... ``` fences (with or without the
+// language tag, anywhere in the text); <think>...</think> reasoning before the answer (also when the closing tag
+// is missing); prose with stray braces around the JSON; a BOM; and a JSON string that itself holds the JSON.
+// Arrays, numbers and other non-objects are rejected.
 function parseJson(text) {
-  if (!text) return null;
-  const t = String(text).replace(/<think>[\s\S]*?<\/think>/g, "");
+  if (text == null) return null;
+  if (typeof text === "object") return Array.isArray(text) ? null : text;
+  let t = String(text).replace(/^\uFEFF/, "");
+  if (/<\/think>/i.test(t)) t = t.slice(t.search(/<\/think>(?![\s\S]*<\/think>)/i) + 8);
+  else t = t.replace(/<think>[\s\S]*$/i, m => (m.includes("{") && !/```/.test(m) ? m.replace(/^<think>/i, "") : ""));
+  const asObject = s => {
+    try {
+      let v = JSON.parse(s);
+      if (typeof v === "string") { try { v = JSON.parse(v); } catch (e) { return null; } }
+      return v && typeof v === "object" && !Array.isArray(v) ? v : null;
+    } catch (e) { return null; }
+  };
+  const candidates = [];
+  const fences = [...t.matchAll(/```[ \t]*(?:json|JSON|javascript|js)?[ \t]*\r?\n?([\s\S]*?)```/g)].map(m => m[1].trim());
+  candidates.push(...fences, t.trim());
+  // Every balanced {...} block, outermost first, so "Here is {the} result: {...}" still finds the answer.
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] !== "{") continue;
+    let depth = 0, inStr = false, esc = false;
+    for (let j = i; j < t.length; j++) {
+      const c = t[j];
+      if (inStr) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === '"') inStr = false; continue; }
+      if (c === '"') inStr = true;
+      else if (c === "{") depth++;
+      else if (c === "}" && --depth === 0) { candidates.push(t.slice(i, j + 1)); i = j; break; }
+    }
+  }
   const a = t.indexOf("{"), b = t.lastIndexOf("}");
-  if (a < 0 || b <= a) return null;
-  try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
+  if (a >= 0 && b > a) candidates.push(t.slice(a, b + 1));
+  for (const c of candidates) { const v = c && asObject(c); if (v && Object.keys(v).length) return v; }
+  return null;
 }
+
+// Short, human sentences for every error code (the page shows them; no stack traces or raw bodies ever leave here).
+const MESSAGES = {
+  method_not_allowed: "Use POST for company research.",
+  sign_in_required: "Your sign-in has expired. Sign in again, then try again.",
+  not_configured: "Company research is not switched on yet.",
+  company_required: "Type a company name first.",
+  bad_request: "The request couldn't be read. Reload the page and try again.",
+  timeout: "The research took too long. Try again in a minute.",
+  network_error: "We couldn't reach the AI service just now. Try again in a minute.",
+  models_error: "We couldn't get the list of AI models. Try again in a minute.",
+  model_auth: "The AI service turned down the site's key. The site owner needs to check DECK_TAILOR_API_KEY.",
+  no_model: "The AI service has no chat model available. The site owner can set DECK_TAILOR_MODEL.",
+  model_not_found: "The AI model set for this site wasn't found. The site owner needs to check DECK_TAILOR_MODEL.",
+  rate_limited: "The AI service is busy. Wait a minute and try again.",
+  model_error: "We couldn't research that company just now. Try again in a minute.",
+  bad_model_output: "The AI's answer came back in a form we couldn't read. Try again.",
+  empty_model_output: "The AI sent back an empty answer. Try again.",
+};
+const fail = (res, status, code, extra) => send(res, status, Object.assign({ error: code, message: MESSAGES[code] || MESSAGES.model_error }, extra || {}));
+// Upstream HTTP status -> our error code.
+const upstreamCode = st => st === 401 || st === 403 ? "model_auth" : st === 404 ? "model_not_found" : st === 429 ? "rate_limited" : "model_error";
 
 async function handler(req, res, deps) {
   const fetchImpl = (deps && deps.fetch) || fetch;
   const env = (deps && deps.env) || process.env;
   const key = String(((deps && "key" in deps) ? deps.key : env.DECK_TAILOR_API_KEY) || "").trim();
   const BASE_URL = baseUrl(env);
-  if (req.method !== "POST") { res.setHeader && res.setHeader("Allow", "POST"); return send(res, 405, { error: "method_not_allowed" }); }
+  if (req.method !== "POST") { res.setHeader && res.setHeader("Allow", "POST"); return fail(res, 405, "method_not_allowed"); }
   const token = str((req.headers && (req.headers.authorization || req.headers.Authorization)) || "", 4000).replace(/^Bearer\s+/i, "");
-  if (!(await signedIn(token, fetchImpl))) return send(res, 401, { error: "sign_in_required" });
-  if (!key) return send(res, 503, { error: "not_configured", message: "Company research is not switched on yet." });
+  if (!(await signedIn(token, fetchImpl))) return fail(res, 401, "sign_in_required");
+  if (!key) return fail(res, 503, "not_configured");
   const input = await readBody(req);
-  if (!input || !str(input.company, 80)) return send(res, 400, { error: "company_required" });
+  if (!input || typeof input !== "object") return fail(res, 400, "bad_request");
+  if (!str(input.company, 80)) return fail(res, 400, "company_required");
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   let MODEL;
   try {
     MODEL = await pickModel(env, BASE_URL, key, fetchImpl, ctrl.signal);
-  } catch (e) { clearTimeout(timer); return send(res, e && e.name === "AbortError" ? 504 : 502, { error: e && e.name === "AbortError" ? "timeout" : (e.code || "models_error"), status: e.status }); }
+  } catch (e) {
+    clearTimeout(timer);
+    if (e && e.name === "AbortError") return fail(res, 504, "timeout");
+    return fail(res, 502, (e && e.code) || "network_error", e && e.status ? { status: e.status } : undefined);
+  }
   try {
-    const r = await fetchImpl(`${BASE_URL}/chat/completions`, {
+    const call = jsonMode => fetchImpl(`${BASE_URL}/chat/completions`, {
       method: "POST", signal: ctrl.signal,
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model: MODEL, temperature: 0.4, messages: prompt(input), response_format: { type: "json_object" } }),
+      body: JSON.stringify(Object.assign({ model: MODEL, temperature: 0.4, messages: prompt(input) }, jsonMode ? { response_format: { type: "json_object" } } : {})),
     });
-    if (!r.ok) return send(res, 502, { error: "model_error", status: r.status });
-    const j = await r.json();
-    const out = parseJson(j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content);
-    if (!out) return send(res, 502, { error: "bad_model_output" });
+    let r = await call(true);
+    // Some OpenAI-compatible servers reject response_format with 400/422: ask once more without it.
+    if (r.status === 400 || r.status === 422) r = await call(false);
+    if (!r.ok) {
+      // A cached auto-picked model that has gone away is forgotten, so the next call picks again.
+      if (r.status === 404 && !String(env.DECK_TAILOR_MODEL || "").trim()) modelCache.delete(BASE_URL);
+      return fail(res, 502, upstreamCode(r.status), { status: r.status });
+    }
+    let j = null; try { j = await r.json(); } catch (e) { return fail(res, 502, "bad_model_output"); }
+    const msg = j && Array.isArray(j.choices) && j.choices[0] && j.choices[0].message;
+    const content = msg && (typeof msg.content === "string" ? msg.content : Array.isArray(msg.content) ? msg.content.map(p => (p && p.text) || "").join("") : "");
+    // Reasoning models sometimes leave content empty and put the answer in reasoning_content.
+    const text = content && content.trim() ? content : (msg && typeof msg.reasoning_content === "string" ? msg.reasoning_content : "");
+    if (!text || !text.trim()) return fail(res, 502, "empty_model_output");
+    const out = parseJson(text);
+    if (!out) return fail(res, 502, "bad_model_output");
     return send(res, 200, { ok: true, source: "ai_general_knowledge", model: MODEL, company: str(input.company, 80), industry: str(input.industry, 60), result: out });
   } catch (e) {
-    return send(res, e && e.name === "AbortError" ? 504 : 502, { error: e && e.name === "AbortError" ? "timeout" : "network_error" });
+    return fail(res, e && e.name === "AbortError" ? 504 : 502, e && e.name === "AbortError" ? "timeout" : "network_error");
   } finally { clearTimeout(timer); }
 }
 
 module.exports = (req, res) => handler(req, res);
 module.exports.handler = handler;
 module.exports.parseJson = parseJson;
+module.exports.MESSAGES = MESSAGES;
 module.exports.prompt = prompt;
 module.exports.pickModel = pickModel;
 module.exports.baseUrl = baseUrl;

@@ -286,9 +286,10 @@
     }
     function qsLeadText() {
       if (!qsLead) return;
+      qsLead = sdCleanLead(qsLead);
       document.getElementById("qs2-sub").textContent = `Done: ${qsLead.company}.`;
       document.getElementById("qs-channel").value = qsLead.contact_phone && !qsLead.contact_email ? "whatsapp" : "email";
-      document.getElementById("qs3-sub").textContent = `For ${qsLead.contact_name || qsLead.company}${qsLead.contact_email ? " · " + qsLead.contact_email : ""}${qsLead.contact_phone ? " · " + qsLead.contact_phone : ""}. Nothing is sent until you approve it.`;
+      document.getElementById("qs3-sub").textContent = `For ${sdJoin([qsLead.contact_name || qsLead.company, qsLead.contact_email, qsLead.contact_phone])}. Nothing is sent until you approve it.`;
     }
     const qsRefresh = () => loadDashboard().catch(() => {});
 
@@ -296,13 +297,16 @@
     // can't store them, so they are kept in this browser and sent with the draft request instead.
     const qsType = document.getElementById("qs-type"), qsAboutText = document.getElementById("qs-about-text");
     qsType.insertAdjacentHTML("beforeend", Object.entries(SOCIETY_TYPES).map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`).join(""));
-    let qsAboutFilled = false;
+    let qsAboutFilled = false, qsAboutDraft = null;
     function qsAboutFill() {
       if (qsAboutFilled) return qsContext();
       qsAboutFilled = true;
       let local = {}; try { local = JSON.parse(localStorage.getItem("sd-about:" + society.id) || "{}"); } catch (e) {}
       qsType.value = qsProfile.society_type || local.society_type || "";
       qsAboutText.value = qsProfile.about || local.about || "";
+      // Typing that wasn't saved yet (refresh, closed tab, failed save) comes back instead of the saved text.
+      qsAboutDraft = sdKeepDraft("sd-about-unsaved:" + society.id, { society_type: qsType, about: qsAboutText });
+      if (qsAboutDraft.restore()) show(document.getElementById("qs3-msg"), "We kept what you typed last time. It's saved when you write the draft.", "info");
       qsContext();
     }
     function qsContext() {
@@ -342,31 +346,32 @@
       setBusy(b, false); qsRefresh();
     });
     document.getElementById("qs1-skip").addEventListener("click", () => { qsSkipDeck = true; localStorage.setItem("sd-qs-skip-deck", society.id); show(document.getElementById("qs1-msg"), ""); qsRefresh(); });
-    document.getElementById("qs2-go").addEventListener("click", async e => {
+    document.getElementById("qs2-go").addEventListener("click", e => { const b = e.currentTarget; sdOnce("qs2", () => qsAddLead(b)); });
+    async function qsAddLead(b) {
       const box = document.getElementById("qs2-msg"), v = id => document.getElementById(id).value.trim();
       const company = v("qs-company"), email = v("qs-email").toLowerCase(), phone = normalisePhone(v("qs-phone"));
       if (company.length < 2) return show(box, "Enter the company's name.");
       if (email && !/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(email)) return show(box, "That email doesn't look right. Check for typos.");
       if (!email && !phone) return show(box, "Add an email or a WhatsApp number, so the draft has someone to go to.");
-      const b = e.currentTarget; setBusy(b, true, "Adding…");
-      const { data, error } = await sb.from("leads").insert({ society_id: society.id, company, contact_name: v("qs-contact") || null,
+      setBusy(b, true, "Adding…");
+      const { data, error } = await sb.from("leads").insert({ society_id: society.id, company: company.replace(/\s+/g, " "), contact_name: v("qs-contact").replace(/\s+/g, " ") || null,
         contact_email: email || null, contact_phone: phone }).select("id, company, contact_name, contact_email, contact_phone, event_id").single();
       setBusy(b, false);
       if (error) return show(box, friendlyError(error));
       qsLead = data; qsRefresh();
-    });
-    document.getElementById("qs3-go").addEventListener("click", async e => {
+    }
+    document.getElementById("qs3-go").addEventListener("click", e => { const b = e.currentTarget; sdOnce("qs3", () => qsWriteDraft(b)); });
+    async function qsWriteDraft(b) {
       const box = document.getElementById("qs3-msg");
       if (!qsLead) return show(box, "Add a company first.");
       const society_type = qsType.value, about = qsAboutText.value.trim();
       if (!society_type) { qsType.focus(); return show(box, "Choose what type of society you are, so the AI doesn't have to guess."); }
       if (about.length < 10) { qsAboutText.focus(); return show(box, "Write one short sentence on what your society does (for example, \u201cWe make short films and run a film festival\u201d)."); }
       const channel = document.getElementById("qs-channel").value, language = document.getElementById("qs-lang").value;
-      const b = e.currentTarget;
       if (society_type !== qsProfile.society_type || about !== qsProfile.about) {
         setBusy(b, true, "Saving…");
         try { localStorage.setItem("sd-about:" + society.id, JSON.stringify({ society_type, about })); } catch (x) {}
-        try { await saveProfile({ society_id: society.id, society_type, about, updated_at: new Date().toISOString() }); qsProfile.society_type = society_type; qsProfile.about = about; }
+        try { await saveProfile({ society_id: society.id, society_type, about, updated_at: new Date().toISOString() }); qsProfile.society_type = society_type; qsProfile.about = about; if (qsAboutDraft) qsAboutDraft.clear(); }
         catch (err) { setBusy(b, false); return showRetry(box, friendlyError(err), () => b.click()); }
         setBusy(b, false);
       }
@@ -391,7 +396,7 @@
         setBusy(b, false);
         showRetry(box, friendlyError(err), () => b.click());
       }
-    });
+    }
 
     function fillHeader() {
       document.getElementById("society-name").textContent = society.name;

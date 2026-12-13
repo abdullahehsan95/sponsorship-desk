@@ -258,6 +258,7 @@
         existingEvent = data; showExistingEvent(); refreshUsage(society);
       }
       const saved = await saveProfile(profileRow());
+      if (aboutDraft) aboutDraft.clear();
       // Before migration 20261216 the database can't hold type/about yet: keep them in this browser for the quick start.
       if (!saved.saved_about) try { localStorage.setItem("sd-about:" + society.id, JSON.stringify({ society_type: $("s-type").value, about: $("s-about").value.trim() })); } catch (e) {}
     }
@@ -321,6 +322,7 @@
       }
     }
 
+    let aboutDraft = null;
     async function run() {
       const problem = validate();
       if (problem) return show(msg, problem);
@@ -337,7 +339,7 @@
       }
     }
 
-    $("wizard").addEventListener("submit", e => { e.preventDefault(); run(); });
+    $("wizard").addEventListener("submit", e => { e.preventDefault(); sdOnce("wizard", run); });
     backBtn.addEventListener("click", () => { if (step > 0) { step--; render(); } });
     $("s-files").addEventListener("change", () => {
       const fs = [...$("s-files").files];
@@ -403,12 +405,16 @@
         $("s-past").value = p.past_sponsors || "";
         $("s-goal").value = p.goal_amount ?? ""; $("s-deadline").value = p.deadline || "";
         setChecked("categories", p.sponsor_categories);
-        if (p.tone) document.querySelector(`input[name="tone"][value="${p.tone}"]`).checked = true;
+        const toneEl = p.tone && document.querySelector(`input[name="tone"][value="${CSS.escape(String(p.tone))}"]`);
+        if (toneEl) toneEl.checked = true;
         $("s-style").value = p.style_note || "";
       }
       if (!$("s-type").value && !$("s-about").value) {
         try { const l = JSON.parse(localStorage.getItem("sd-about:" + society.id) || "{}"); $("s-type").value = l.society_type || ""; $("s-about").value = l.about || ""; } catch (e) {}
       }
+      // "About your society" typing that wasn't saved yet (refresh, failed save) comes back; shared with the quick start.
+      aboutDraft = sdKeepDraft("sd-about-unsaved:" + society.id, { society_type: $("s-type"), about: $("s-about") });
+      aboutDraft.restore();
       render();
     })();
   </script>

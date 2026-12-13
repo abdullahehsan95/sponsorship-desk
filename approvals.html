@@ -67,7 +67,7 @@
       if (colErr(error)) ({ data, error } = await build(sb.from("drafts").select(full + ", message_type, meta")));
       if (colErr(error)) ({ data, error } = await selectWithFallback("drafts", full, base, build));
       if (error) return showRetry(msg, friendlyError(error), load);
-      drafts = data;
+      drafts = data.map(d => d.leads ? Object.assign({}, d, { leads: sdCleanLead(d.leads) }) : d);
       navBadge("approvals", drafts.filter(d => d.status === "pending").length);
       await loadSendInfo();
       render();
@@ -123,11 +123,12 @@
       const lead = d.leads || {};
       const wa = isWhatsApp(d);
       // Who it's for: what was saved on the draft, else the company's main contact now.
-      const toName = d.to_name || lead.contact_name || "";
-      const toPhone = d.to_phone || lead.contact_phone || "";
+      const toName = sdText(d.to_name) || lead.contact_name || "";
+      const toPhone = sdText(d.to_phone) || lead.contact_phone || "";
       const toEmail = (d.status === "approved" || LOCKED.includes(d.status)) ? approvedTo(d) : (d.to_email || lead.contact_email || "");
       const addr = wa ? toPhone : toEmail;
-      const to = addr ? `${toName ? toName + " · " : ""}${addr}` : wa ? "No WhatsApp number for this contact yet" : "No email for this contact yet";
+      // The name is left out when it is only the address again (messy imports put the email in the name).
+      const to = addr ? sdJoin([toName, addr]) : wa ? "No WhatsApp number for this contact yet" : "No email for this contact yet";
       const chips = [d.message_type && MESSAGE_TYPE[d.message_type], d.language && LANGUAGE_LABEL[d.language], d.ask && "Asking for " + d.ask].filter(Boolean);
       const urdu = d.language === "urdu";
       const waFor = wa ? `<div class="to-card">
@@ -190,7 +191,7 @@
         actions = `<button class="btn ghost" data-act="copy">${wa ? "Copy message" : "Copy email"}</button><a class="btn ghost" href="reply.html?lead=${d.lead_id}">They replied</a>`;
       }
       return `<article class="item" id="d-${d.id}" data-id="${d.id}">
-        <div class="item-head"><strong>${escapeHtml(lead.company || "No company")}</strong><span>${wa ? '<span class="pill">WhatsApp</span> ' : ""}<span class="pill ${d.status}">${DRAFT_STATUS[d.status]}</span></span></div>
+        <div class="item-head"><strong>${escapeHtml(lead.company || "No company")}</strong><span>${wa ? '<span class="pill">WhatsApp</span> ' : ""}<span class="pill ${d.status}">${DRAFT_STATUS[d.status] || "Draft"}</span></span></div>
         <div class="meta">${wa ? "" : `To: ${escapeHtml(to)} · `}${d.status === "sent" ? "Sent " + fmtDateTime(d.sent_at) : "Drafted " + fmtDateTime(d.created_at)}${chips.length ? " · " + escapeHtml(chips.join(" · ")) : ""}</div>
         ${waFor}
         <div class="field mt" ${wa ? "hidden" : ""}><label for="s-${d.id}">Subject</label><input id="s-${d.id}" value="${escapeHtml(d.subject || "")}" ${editable ? "" : "readonly"}></div>
@@ -407,7 +408,10 @@
     $("list").addEventListener("click", e => {
       const b = e.target.closest("[data-act]");
       if (!b) return;
-      act(b.closest("article").dataset.id, b.dataset.act, b);
+      const id = b.closest("article").dataset.id;
+      // Copy buttons can be pressed again; everything else runs once per draft at a time (no double approve/send).
+      if (["copy", "copy-number"].includes(b.dataset.act)) return act(id, b.dataset.act, b);
+      sdOnce("draft:" + id, () => act(id, b.dataset.act, b));
     });
 
     (async () => {
@@ -418,10 +422,12 @@
         ? "Read each draft, edit anything, then approve or reject it. Nothing leaves without approval."
         : "Drafts wait here for the president or an approver. You can still edit them.";
       await load();
-      const want = location.hash.match(/^#d-(.+)$/);
+      // approvals.html#d-<id>: after the drafts have loaded, open the right tab and outline that draft.
+      const want = location.hash.match(/^#d-([\w-]+)$/);
       if (want) {
         const d = drafts.find(x => x.id === want[1]);
-        if (d) { tab = tabOf(d); render(); const el = $("d-" + d.id); el.scrollIntoView({ block: "start" }); el.style.borderColor = "var(--brand)"; }
+        if (d) { tab = tabOf(d); render(); sdFocusItem($("d-" + d.id), { block: "start" }); }
+        else sdToast("That draft isn't in the list any more. It may have been deleted with its company.", "warn");
       }
     })();
   </script>

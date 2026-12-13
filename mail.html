@@ -52,15 +52,15 @@
       if (d.error || r.error) return showRetry($("msg"), friendlyError(d.error || r.error), load);
 
       const byLead = {};
-      const thread = (lead, id) => byLead[id] = byLead[id] || { lead: lead || { company: "Deleted company" }, id, events: [] };
+      const thread = (lead, id) => byLead[id] = byLead[id] || { lead: lead ? sdCleanLead(lead) : { company: "Deleted company" }, id, events: [] };
       d.data.forEach(x => thread(x.leads, x.lead_id).events.push({
-        kind: "sent", at: x.sent_at, whatsapp: isWhatsApp(x), subject: x.subject, text: x.body,
-        toName: x.to_name || (x.leads && x.leads.contact_name) || "",
-        to: x.sent_to || x.to_phone || x.to_email || (isWhatsApp(x) ? (x.leads && x.leads.contact_phone) : (x.leads && x.leads.contact_email)) || "",
+        kind: "sent", at: x.sent_at, whatsapp: isWhatsApp(x), subject: sdText(x.subject), text: String(x.body || ""),
+        toName: sdText(x.to_name) || sdText(x.leads && x.leads.contact_name),
+        to: sdText(x.sent_to) || sdText(x.to_phone) || sdText(x.to_email) || sdText(isWhatsApp(x) ? (x.leads && x.leads.contact_phone) : (x.leads && x.leads.contact_email)),
         via: x.sent_via === "desk" ? "sent from the desk" : isWhatsApp(x) ? "sent on WhatsApp" : "sent from your own email" }));
       r.data.forEach(x => thread(x.leads, x.lead_id).events.push({
-        kind: "reply", at: x.created_at, text: x.raw_text, label: x.label, amount: x.amount, flagged: x.flagged,
-        subject: x.subject || null, from: [x.from_name, x.from_email && `<${x.from_email}>`].filter(Boolean).join(" "),
+        kind: "reply", at: x.created_at, text: String(x.raw_text || ""), label: x.label, amount: x.amount, flagged: x.flagged,
+        subject: sdText(x.subject) || null, from: [sdText(x.from_name), sdText(x.from_email) && sdText(x.from_name).toLowerCase() !== sdText(x.from_email).toLowerCase() ? `<${sdText(x.from_email)}>` : sdText(x.from_name) ? "" : sdText(x.from_email)].filter(Boolean).join(" "),
         via: x.source === "inbox" ? "read from the desk inbox" : "pasted in" }));
       threads = Object.values(byLead).map(t => {
         t.events.sort((a, b) => new Date(a.at) - new Date(b.at));
@@ -79,15 +79,16 @@
     const matches = (t, q) => !q || [t.lead.company, t.lead.contact_name, t.lead.contact_email, ...t.events.map(e => e.text + " " + (e.subject || ""))].join(" ").toLowerCase().includes(q);
     const inFilter = t => filter === "all" || (filter === "waiting" && t.waiting) || (filter === "replied" && t.replies > 0) || (filter === "needs_human" && t.label === "needs_human");
 
+    let clampN = 0;
     function eventHtml(e) {
       const head = e.kind === "sent"
-        ? `<strong>${e.whatsapp ? "WhatsApp" : "Email"} to ${escapeHtml([e.toName, e.to].filter(Boolean).join(" · ") || "the contact")}</strong><span class="meta">${escapeHtml(e.via)} · ${fmtDateTime(e.at)}</span>`
-        : `<strong>Reply${e.from ? " from " + escapeHtml(e.from) : ""}</strong><span>${e.flagged ? '<span class="pill warn">Flagged</span> ' : ""}<span class="pill ${e.label || ""}">${REPLY_LABEL[e.label] || "Not labelled"}</span></span>`;
+        ? `<strong>${e.whatsapp ? "WhatsApp" : "Email"} to ${escapeHtml(sdJoin([e.toName, e.to]) || "the contact")}</strong><span class="meta">${escapeHtml(e.via)} · ${fmtDateTime(e.at)}</span>`
+        : `<strong>Reply${e.from ? " from " + escapeHtml(e.from) : ""}</strong><span>${e.flagged ? '<span class="pill warn">Flagged</span> ' : ""}<span class="pill ${REPLY_LABEL[e.label] ? e.label : ""}">${REPLY_LABEL[e.label] || "Not labelled"}</span></span>`;
       const sub = e.kind === "reply" ? `<div class="meta">${escapeHtml(e.via)} · ${fmtDateTime(e.at)}${e.amount ? " · " + rs(e.amount) : ""}</div>` : "";
       return `<div class="mail-event ${e.kind}">
         <div class="item-head">${head}</div>${sub}
         ${e.subject ? `<div class="meta"><strong>Subject:</strong> ${escapeHtml(e.subject)}</div>` : ""}
-        <div class="mail-text">${escapeHtml(e.text)}</div>
+        ${sdClampHtml(e.text, "mt-" + (++clampN), { lines: 8, cls: "mail-text" })}
       </div>`;
     }
 
@@ -107,8 +108,8 @@
       $("list").innerHTML = rows.map(t => `<details class="item mail-thread">
         <summary>
           <div class="item-head"><strong>${escapeHtml(t.lead.company)}</strong>
-            <span>${t.waiting ? '<span class="pill pending">Waiting for reply</span> ' : ""}${t.label ? `<span class="pill ${t.label}">${REPLY_LABEL[t.label]}</span>` : ""}</span></div>
-          <div class="meta">${escapeHtml(t.lead.contact_name || "")}${t.lead.contact_name ? " · " : ""}${t.sent} sent · ${t.replies} repl${t.replies === 1 ? "y" : "ies"} · last ${fmtDateTime(t.last)}</div>
+            <span>${t.waiting ? '<span class="pill pending">Waiting for reply</span> ' : ""}${t.label ? `<span class="pill ${t.label}">${REPLY_LABEL[t.label] || "Not labelled"}</span>` : ""}</span></div>
+          <div class="meta">${escapeHtml(sdText(t.lead.contact_name))}${sdText(t.lead.contact_name) ? " · " : ""}${t.sent} sent · ${t.replies} repl${t.replies === 1 ? "y" : "ies"} · last ${fmtDateTime(t.last)}</div>
         </summary>
         <div class="stack mt">${t.events.map(eventHtml).join("")}</div>
         ${t.id ? `<div class="btn-row"><a class="btn small ghost" href="reply.html?lead=${t.id}">Paste a reply</a></div>` : ""}
@@ -127,6 +128,8 @@
 
     $("filters").addEventListener("click", e => { if (e.target.dataset.f) { filter = e.target.dataset.f; render(); } });
     $("search").addEventListener("input", render);
+    // Long emails are clamped; "Show more" is measured when a conversation is opened (closed ones have no height).
+    $("list").addEventListener("toggle", e => { if (e.target.open) sdFitClamps(e.target); }, true);
     $("export").addEventListener("click", exportCsv);
 
     (async () => {

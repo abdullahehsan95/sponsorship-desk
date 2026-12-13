@@ -135,7 +135,7 @@
       const el = b.closest("[data-id]");
       const row = files.find(x => x.id === el.dataset.id);
       const box = el.querySelector(".notice");
-      if (b.dataset.act === "index") index(row, box, b);
+      if (b.dataset.act === "index") return sdOnce("index:" + row.id, () => index(row, box, b));
       if (b.dataset.act === "open") {
         const { data, error } = await sb.storage.from("society-files").createSignedUrl(row.storage_path, 300);
         if (error) return show(box, friendlyError(error));
@@ -143,10 +143,11 @@
       }
       if (b.dataset.act === "delete") {
         if (!(await sdConfirm({ title: "Delete this file?", message: `"${row.file_name}" is removed and the AI stops using it.`, confirmLabel: "Delete file", danger: true }))) return;
+        setBusy(b, true, "Deleting…");
         await sb.from("doc_chunks").delete().eq("society_id", society.id).eq("metadata->>file_id", row.id);
         await sb.storage.from("society-files").remove([row.storage_path]);
         const { error } = await sb.from("uploaded_files").delete().eq("id", row.id);
-        if (error) return show(box, friendlyError(error));
+        if (error) { setBusy(b, false); return show(box, friendlyError(error)); }
         loadFiles();
       }
     });
@@ -174,7 +175,8 @@
       else show(upMsg, chosen.length > 1 ? "Uploaded and read. Ask away." : "Uploaded and read. Ask away.", "ok");
     });
 
-    async function ask() {
+    function ask() { return sdOnce("ask", askRun); }
+    async function askRun() {
       const q = $("q").value.trim();
       const askMsg = $("ask-msg");
       if (q.length < 3) return show(askMsg, "Type a question first.");
@@ -185,11 +187,12 @@
         const sources = Array.isArray(out.sources) ? out.sources : [];
         $("answers").insertAdjacentHTML("afterbegin", `<div class="item">
           <div class="meta"><strong>You asked:</strong> ${escapeHtml(q)}</div>
-          <p class="answer mt">${escapeHtml(out.answer || "Your documents don't say.")}</p>
+          <div class="answer mt">${sdClampHtml(String(out.answer || "").trim() || "Your documents don't say.", "ans-" + Date.now(), { lines: 8 })}</div>
           ${sources.length ? `<div class="sources"><strong>From:</strong><ul>${sources.map(s =>
             `<li><strong>${escapeHtml(s.file_name || "Your document")}</strong>${s.snippet ? `: <span class="meta">“${escapeHtml(String(s.snippet).slice(0, 220))}”</span>` : ""}</li>`).join("")}</ul></div>`
             : '<div class="meta">No source found in your documents, so treat this answer with care.</div>'}
         </div>`);
+        sdFitClamps($("answers"));
         $("q").value = "";
       } catch (err) {
         showRetry(askMsg, friendlyError(err), ask);
@@ -229,8 +232,8 @@
       if (error) return show($("pk-msg"), friendlyError(error));
       loadPackages();
     });
-    $("pk-form").addEventListener("submit", async e => {
-      e.preventDefault();
+    $("pk-form").addEventListener("submit", e => { e.preventDefault(); sdOnce("pk-add", addPackage); });
+    async function addPackage() {
       const name = $("pk-name").value.trim();
       if (!name) return show($("pk-msg"), "Give the package a name, like Gold or Title sponsor.");
       setBusy($("pk-save"), true, "Adding…");
@@ -240,16 +243,17 @@
       setBusy($("pk-save"), false);
       if (error) return show($("pk-msg"), friendlyError(error));
       $("pk-form").reset(); show($("pk-msg"), `Added ${name}. Pick it under "Ask for" when you draft.`, "ok");
-      loadPackages();
-    });
+      await loadPackages();
+    }
 
     (async () => {
       const ctx = await boot();
       if (!ctx) return;
       society = ctx.society;
       loadFiles();
-      loadPackages();
-      if (location.hash === "#packages") setTimeout(() => $("packages").scrollIntoView({ block: "start" }), 300);
+      // deck.html#packages: jump once the packages have loaded (a fixed delay missed it on slow connections).
+      await loadPackages();
+      if (location.hash === "#packages" && !$("packages").hidden) sdFocusItem($("packages"), { block: "start" });
     })();
   </script>
 </body>

@@ -77,7 +77,7 @@
         sb.from("lead_contacts").select("id, lead_id, name, designation, email, phone, source, created_at").eq("society_id", sid).order("created_at").limit(5000),
       ]);
       if (l.error || c.error) return showRetry($("msg"), friendlyError(l.error || c.error), load);
-      leads = l.data;
+      leads = l.data.map(sdCleanLead);
       const byId = Object.fromEntries(leads.map(x => [x.id, x]));
       people = [
         ...leads.filter(x => x.contact_name || x.contact_email || x.contact_phone).map(x => ({
@@ -85,7 +85,7 @@
           name: x.contact_name, designation: x.contact_designation, email: x.contact_email, phone: x.contact_phone, source: x.source || "manual" })),
         ...c.data.filter(x => byId[x.lead_id]).map(x => ({
           key: "c-" + x.id, lead_id: x.lead_id, company: byId[x.lead_id].company, status: byId[x.lead_id].status, main: false, contact_id: x.id,
-          name: x.name, designation: x.designation, email: x.email, phone: x.phone, source: x.source })),
+          name: sdText(x.name) || null, designation: sdText(x.designation) || null, email: sdText(x.email) || null, phone: sdText(x.phone) || null, source: x.source })),
       ].sort((a, b) => a.company.localeCompare(b.company) || (b.main - a.main));
       $("c-lead").innerHTML = '<option value="">Choose a company</option>' + leads.map(x => `<option value="${x.id}">${escapeHtml(x.company)}</option>`).join("");
       render();
@@ -123,7 +123,7 @@
       const canDelete = !p.main && society.role === "president";
       return `<div class="item" id="${p.key}">
         <div class="item-head">
-          <div><strong>${escapeHtml(name)}</strong>${p.designation ? ` <span class="meta">· ${escapeHtml(p.designation)}</span>` : ""}
+          <div><strong>${escapeHtml(name)}</strong>${p.designation && p.designation.toLowerCase() !== String(p.name || "").toLowerCase() ? ` <span class="meta">· ${escapeHtml(p.designation)}</span>` : ""}
             <div class="meta">${escapeHtml(p.company)} · ${SOURCE[p.source] || "added by hand"}</div></div>
           ${p.main ? '<span class="pill ok">Main contact</span>' : ""}
         </div>

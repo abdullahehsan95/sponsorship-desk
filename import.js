@@ -122,7 +122,15 @@ function localPhone(p) {
   return p ? String(p) : "";
 }
 
-const normCompany = s => String(s ?? "").toLowerCase().replace(/\b(pvt|private|ltd|limited|pakistan|pk|inc|co)\b\.?/g, "").replace(/[^a-z0-9]+/g, "");
+// Duplicate key for a company: no case, spacing, punctuation or "Pvt Ltd". Non-Latin names (e.g. Urdu) keep their
+// letters, and a name that is only "Pakistan Ltd" falls back to itself instead of an empty key that matches everything.
+const normCompany = s => {
+  const t = String(s ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+  return t.replace(/\b(pvt|private|ltd|limited|pakistan|pk|inc|co)\b\.?/g, "").replace(/[^\p{L}\p{N}]+/gu, "") || t.replace(/\s+/g, "");
+};
+// Placeholder cells that mean "empty" in exported sheets.
+const EMPTY_CELL = /^(null|undefined|nan|n\/?a|none|nil|-+|—|\.)$/i;
+const cellText = v => { const t = String(v ?? "").replace(/\s+/g, " ").trim(); return EMPTY_CELL.test(t) ? "" : t; };
 
 // Turn sheet rows + mapping into lead rows, with a report of what was skipped.
 // existing: company names already in the society's leads.
@@ -131,7 +139,7 @@ function buildLeadRows(rows, mapping, existing = []) {
   const out = [], skipped = { empty: 0, duplicate: [], badEmail: 0, tooMany: 0 };
   const col = f => mapping.indexOf(f);
   for (const r of rows) {
-    const get = f => { const i = col(f); return i < 0 ? "" : String(r[i] ?? "").trim(); };
+    const get = f => { const i = col(f); return i < 0 ? "" : cellText(r[i]); };
     const company = get("company");
     if (!company || company.length < 2) { if (r.some(c => String(c ?? "").trim())) skipped.empty++; continue; }
     const key = normCompany(company);
@@ -139,16 +147,17 @@ function buildLeadRows(rows, mapping, existing = []) {
     if (out.length >= IMPORT_MAX_ROWS) { skipped.tooMany++; continue; }
     seen.add(key);
     let email = get("email").replace(/^mailto:/i, "").split(/[;,]/)[0].trim() || "";
-    const notes = mapping.map((f, i) => f === "notes" && String(r[i] ?? "").trim() ? String(r[i]).trim() : null).filter(Boolean);
+    const notes = mapping.map((f, i) => f === "notes" && cellText(r[i]) ? String(r[i]).trim() : null).filter(Boolean);
     if (email && !EMAIL_RE.test(email)) { notes.push("Email in sheet looked wrong: " + email); email = ""; skipped.badEmail++; }
-    const { phones, warnings } = splitPhones(mapping.map((f, i) => f === "phone" ? r[i] : null));
+    const { phones, warnings } = splitPhones(mapping.map((f, i) => f === "phone" ? cellText(r[i]) : null));
     if (phones.length > 1) notes.push("Other numbers: " + phones.slice(1).join(", "));
     notes.push(...warnings);
     if (warnings.length) skipped.badPhone = (skipped.badPhone || 0) + 1;
     out.push({
       company: company.slice(0, 160),
       contact_name: get("contact_name").replace(/^(mr|ms|mrs|dr)\.?\s+/i, "").slice(0, 120) || null,
-      contact_designation: get("designation").slice(0, 120) || null,
+      // A designation that only repeats the contact name is dropped (it would show as "John Doe (John Doe)").
+      contact_designation: get("designation").toLowerCase() === get("contact_name").toLowerCase() ? null : get("designation").slice(0, 120) || null,
       contact_phone: phones[0] || null,
       contact_email: email || null,
       notes: notes.join(" · ").slice(0, 1000) || null,
@@ -203,4 +212,4 @@ async function readSheetFile(file) {
   throw Object.assign(new Error("empty"), { friendly: "That file looks empty. Put one company per row with a header row on top." });
 }
 
-if (typeof module !== "undefined") module.exports = { splitPhones, localPhone, looksLikeData, guessFieldFromHeader, guessFieldFromValues, findHeaderRow, guessMapping, normalisePhone, buildLeadRows, toCsv, normCompany };
+if (typeof module !== "undefined") module.exports = { splitPhones, localPhone, looksLikeData, guessFieldFromHeader, guessFieldFromValues, findHeaderRow, guessMapping, normalisePhone, buildLeadRows, toCsv, normCompany, cellText };

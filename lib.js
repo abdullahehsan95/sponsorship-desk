@@ -78,6 +78,117 @@ function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+// ---------------------------------------------------------------------
+// Dirty data (13 Dec audit). Imported sheets and old rows can hold "null", "undefined", "N/A", stray spaces
+// or the same value twice (name = designation). These helpers are for DISPLAY and page logic only: they never
+// write anything back.
+// ---------------------------------------------------------------------
+const SD_EMPTY = /^(null|undefined|nan|n\/?a|none|nil|-+|—|\.)$/i;
+// A clean single-line string, or "" for empty / placeholder values.
+function sdText(v) {
+  if (v == null || typeof v === "object") return "";
+  const t = String(v).replace(/\s+/g, " ").trim();
+  return SD_EMPTY.test(t) ? "" : t;
+}
+// Joins the non-empty parts once each (case-insensitive), e.g. sdJoin(["John", "john ", null]) -> "John".
+function sdJoin(parts, sep = " · ") {
+  const seen = new Set(), out = [];
+  for (const p of parts) {
+    const t = sdText(p), k = t.toLowerCase();
+    if (t && !seen.has(k)) { seen.add(k); out.push(t); }
+  }
+  return out.join(sep);
+}
+// "Name (Designation)", without repeating a designation that is just the name again.
+function sdPerson(name, designation) {
+  const n = sdText(name), d = sdText(designation);
+  if (!n) return "";
+  return d && d.toLowerCase() !== n.toLowerCase() ? `${n} (${d})` : n;
+}
+// A copy of a lead (or the embedded leads(...) of a draft/reply) with its text fields cleaned for display.
+function sdCleanLead(l) {
+  if (!l || typeof l !== "object") return l;
+  const c = Object.assign({}, l);
+  c.company = sdText(l.company) || "Unnamed company";
+  ["contact_name", "contact_designation", "contact_email", "contact_phone"].forEach(k => { if (k in l) c[k] = sdText(l[k]) || null; });
+  if ("notes" in l) c.notes = l.notes == null || SD_EMPTY.test(String(l.notes).trim()) ? null : String(l.notes).trim() || null;
+  if (c.contact_designation && c.contact_name && c.contact_designation.toLowerCase() === c.contact_name.toLowerCase()) c.contact_designation = null;
+  return c;
+}
+// Company names compared without case, spacing, punctuation or "Pvt Ltd": "  ACME   Telecom (Pvt.) Ltd" = "Acme Telecom".
+function sdCompanyKey(s) {
+  const t = sdText(s).toLowerCase();
+  const k = t.replace(/\b(pvt|private|ltd|limited|pakistan|pk|inc|co)\b\.?/g, "").replace(/[^\p{L}\p{N}]+/gu, "");
+  return k || t.replace(/\s+/g, "");
+}
+
+// Deep links (#lead-<id>, #d-<id>, #packages): the browser's own jump happens before the data has loaded, so pages
+// call this once the item is on the page. Scrolls it into view, outlines it for a few seconds and moves focus there.
+function sdFocusItem(el, { block = "center" } = {}) {
+  if (!el) return false;
+  el.classList.remove("deep-link"); void el.offsetWidth; el.classList.add("deep-link");
+  if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+  try { el.focus({ preventScroll: true }); } catch (e) { /* old browsers */ }
+  if (el.scrollIntoView) el.scrollIntoView({ block });
+  setTimeout(() => el.classList.remove("deep-link"), 4000);
+  return true;
+}
+
+// One request at a time per key: a second click (or Enter) while the first call is still running is ignored,
+// so a double-click can never start two AI runs or two inserts.
+const SD_BUSY = new Set();
+async function sdOnce(key, fn) {
+  if (SD_BUSY.has(key)) return undefined;
+  SD_BUSY.add(key);
+  try { return await fn(); } finally { SD_BUSY.delete(key); }
+}
+
+// Long text (reply snippets, mail bodies, Ask-your-deck answers) clamped to a few lines with "Show more / Show less",
+// the same pattern as the lead notes. Markup: sdClampHtml(text, id). Call sdFitClamps(root) after rendering.
+function sdClampHtml(text, id, { lines = 3, cls = "" } = {}) {
+  return `<div class="sd-clamp"><div class="clamp-text${cls ? " " + cls : ""}" id="${id}" style="--clamp:${lines}">${escapeHtml(text)}</div>` +
+    `<button type="button" class="linklike clamp-toggle" data-clamp="${id}" aria-controls="${id}" aria-expanded="false" hidden>Show more</button></div>`;
+}
+function sdFitClamps(root = document) {
+  root.querySelectorAll(".clamp-text").forEach(el => {
+    const btn = el.parentElement.querySelector(".clamp-toggle");
+    if (!btn) return;
+    if (el.classList.contains("open")) { btn.hidden = false; return; }
+    btn.hidden = el.clientHeight ? el.scrollHeight <= el.clientHeight + 2 : el.textContent.length <= 180;
+  });
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("[data-clamp]");
+    if (!b) return;
+    const el = document.getElementById(b.dataset.clamp); if (!el) return;
+    const open = el.classList.toggle("open");
+    b.textContent = open ? "Show less" : "Show more";
+    b.setAttribute("aria-expanded", String(open));
+  });
+  let sdClampTimer;
+  window.addEventListener("resize", () => { clearTimeout(sdClampTimer); sdClampTimer = setTimeout(() => sdFitClamps(), 150); });
+}
+
+// Unsaved typing in a few important fields (About your society) is kept in this browser until it is saved,
+// so a refresh or a failed save never wipes it. sdKeepDraft(key, { name: input, ... }) -> { restore(), clear() }.
+// Fields are stored by name, so two pages that edit the same thing (Set-up and the quick start) share one draft.
+function sdKeepDraft(key, fields) {
+  const list = Object.entries(fields).filter(([, el]) => el);
+  const read = () => { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; } };
+  const write = () => { try { localStorage.setItem(key, JSON.stringify(Object.fromEntries(list.map(([n, el]) => [n, el.value])))); } catch (e) { /* storage full */ } };
+  list.forEach(([, el]) => el.addEventListener(el.tagName === "SELECT" ? "change" : "input", write));
+  return {
+    // Puts back unsaved values. Returns true if anything was restored.
+    restore() {
+      const d = read(); if (!d) return false; let any = false;
+      list.forEach(([n, el]) => { if (typeof d[n] === "string" && d[n] !== el.value) { el.value = d[n]; any = true; } });
+      return any;
+    },
+    clear() { try { localStorage.removeItem(key); } catch (e) {} },
+  };
+}
+
 async function copyText(text, button) {
   try {
     await navigator.clipboard.writeText(text);
@@ -93,7 +204,7 @@ async function copyText(text, button) {
 // Formatting and fixed vocabulary
 // ---------------------------------------------------------------------
 
-const rs = n => n == null || n === "" ? "" : "Rs " + Number(n).toLocaleString("en-PK");
+const rs = n => n == null || n === "" || !isFinite(Number(n)) ? "" : "Rs " + Number(n).toLocaleString("en-PK");
 const fmtDate = d => d ? new Date(String(d).length === 10 ? d + "T00:00:00" : d)
   .toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
 const fmtDateTime = d => d ? new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
@@ -469,7 +580,9 @@ async function callWorkflow(name, payload, society, { timeoutMs = 90000 } = {}) 
     const alreadyLogged = !!(body && body.logged === true);
     if (res.status === 401 || res.status === 403) fail("Your sign-in has expired. Sign in again to continue.", `HTTP ${res.status}`, !alreadyLogged, { status: res.status });
     if (m && String(m).startsWith("PLAN_LIMIT: ")) fail(String(m).replace("PLAN_LIMIT: ", ""), m, false, { status: res.status });
-    fail(m && String(m).length < 200 ? String(m) : `${label} had a problem. Nothing was lost. Try again in a minute.`,
+    // Only short, human sentences are shown as they are; stack traces and code errors get the plain message.
+    const technical = /\b(Error|Exception|TypeError|ReferenceError|SyntaxError|ECONN\w*|ETIMEDOUT|stack|undefined|null|NaN)\b|\bat \S+:\d+|[{}<>]|^\s*\w+_\w+\s*$/.test(String(m || ""));
+    fail(m && String(m).length < 200 && !technical ? String(m) : `${label} had a problem. Nothing was lost. Try again in a minute.`,
          `HTTP ${res.status}: ${m || "no message"}`, !alreadyLogged,
          // outcome/ref: workflow 7 (P0-8) says whether an email was definitely not sent, or may have gone out.
          { status: res.status, serverMessage: m ? String(m) : "", outcome: body && typeof body.outcome === "string" ? body.outcome : "", ref: body && typeof body.ref === "string" ? body.ref : "",

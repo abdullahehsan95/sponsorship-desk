@@ -517,8 +517,13 @@
       not_configured: "Company research isn't switched on for this site yet, so this deck stays general. You can still type a company and edit slides by hand.",
       sign_in_required: "Your sign-in has expired. Sign in again, then try again.",
       timeout: "The research took too long.",
+      bad_model_output: "The AI's answer came back in a form we couldn't read.",
+      empty: "The AI didn't suggest anything usable for that company.",
+      network: "We couldn't reach the research service. Check your connection.",
     };
-    async function runTailor() {
+    // One research call at a time: the button is disabled, and Enter in the company box is ignored while it runs.
+    function runTailor() { return sdOnce("tailor", runTailorNow); }
+    async function runTailorNow() {
       const company = $("tailor-company").value.trim(), industry = $("tailor-industry").value.trim();
       show($("tailor-msg"), "");
       if (!company) { show($("tailor-msg"), "Type a company name or pick one of your leads first. Leave it blank to keep the general deck.", "warn"); return; }
@@ -540,7 +545,8 @@
         const token = data && data.session ? data.session.access_token : "";
         const r = await fetch("/api/deck-tailor", { method: "POST", signal: ctrl.signal, headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify(payload) });
         let j = null; try { j = await r.json(); } catch (e) {}
-        if (!r.ok || !j || !j.ok) throw Object.assign(new Error("tailor"), { code: j && j.error });
+        // The server sends a short "message" written for people; it is shown only if it is plain text.
+        if (!r.ok || !j || !j.ok) throw Object.assign(new Error("tailor"), { code: j && j.error, said: j && typeof j.message === "string" && j.message.length < 220 && !/[<>{}]/.test(j.message) ? j.message : "" });
         const t = D.normalizeTailor(j.result, company, industry || j.industry);
         if (!t) throw Object.assign(new Error("tailor"), { code: "empty" });
         tailor = t;
@@ -549,8 +555,8 @@
         sdToast(`Slides tailored for ${tailor.company}. Check the AI-suggested lines before you send.`);
       } catch (e) {
         paintInsights(tailor);
-        const code = e.name === "AbortError" ? "timeout" : e.code;
-        showRetry($("tailor-msg"), (TAILOR_ERR[code] || "We couldn't research that company just now.") + (tailor ? " Your earlier tailoring is unchanged." : " Your deck stays general."), runTailor, code === "not_configured" ? "warn" : "error");
+        const code = e.name === "AbortError" ? "timeout" : e.name === "TypeError" ? "network" : e.code;
+        showRetry($("tailor-msg"), (TAILOR_ERR[code] || e.said || "We couldn't research that company just now.") + (tailor ? " Your earlier tailoring is unchanged." : " Your deck stays general."), runTailor, code === "not_configured" ? "warn" : "error");
       } finally { clearTimeout(timer); setBusy($("tailor-go"), false); }
     }
     $("tailor-go").addEventListener("click", runTailor);
@@ -573,7 +579,7 @@
       if (ev.error) return showRetry($("msg"), friendlyError(ev.error), load);
       profile = pr.error ? null : pr.data;
       events = ev.data || [];
-      leads = ld.error ? [] : (ld.data || []);
+      leads = ld.error ? [] : (ld.data || []).map(sdCleanLead);
       packages = pk.error ? [] : (pk.data || []);      // packages table missing: the tiers slide shows a gap
       // Before migration 20261216 Set-up keeps society type and about in this browser (OI-1 fallback).
       try { aboutLocal = JSON.parse(localStorage.getItem("sd-about:" + sid) || "null"); } catch (e) { aboutLocal = null; }

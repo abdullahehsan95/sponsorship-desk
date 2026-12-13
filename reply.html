@@ -78,7 +78,8 @@
     async function loadLeads() {
       const { data, error } = await sb.from("leads").select("id, company, status, contact_name, contact_designation, contact_email, contact_phone").eq("society_id", society.id).order("company");
       if (error) return showRetry($("msg"), friendlyError(error), loadLeads);
-      leads = data;
+      leads = data.map(sdCleanLead);
+      navBadge("replies", leads.filter(l => l.status === "needs_human").length);
       if (!data.length) {
         $("lead").innerHTML = '<option value="">No leads yet</option>';
         show(formMsg, "Add the company on the Leads page first, then paste its reply here.", "warn");
@@ -86,7 +87,7 @@
         $("go").disabled = true; $("manual-open").disabled = true;
         return;
       }
-      $("lead").innerHTML = '<option value="">Choose a company</option>' + data.map(l => `<option value="${l.id}">${escapeHtml(l.company)}</option>`).join("");
+      $("lead").innerHTML = '<option value="">Choose a company</option>' + leads.map(l => `<option value="${l.id}">${escapeHtml(l.company)}</option>`).join("");
       const want = new URLSearchParams(location.search).get("lead");
       if (want && data.some(l => l.id === want)) $("lead").value = want;
     }
@@ -97,12 +98,20 @@
         q => q.eq("society_id", society.id).order("created_at", { ascending: false }).limit(15));
       if (error) { $("recent").innerHTML = ""; return; }
       $("recent").innerHTML = data.length ? data.map(r => `<div class="item">
-        <div class="item-head"><strong>${escapeHtml(r.leads ? r.leads.company : "Unknown company")}</strong>
+        <div class="item-head"><strong>${escapeHtml(sdText(r.leads && r.leads.company) || "Unknown company")}</strong>
           <span>${r.flagged ? '<span class="pill warn">Flagged</span> ' : ""}${stagePill(r.stage, r.label)}<span class="pill ${r.label || ""}">${REPLY_LABEL[r.label] || "Not labelled"}</span></span></div>
-        <div class="meta">${fmtDateTime(r.created_at)}${r.amount ? " · " + rs(r.amount) : ""}${r.confidence != null ? " · " + Math.round(r.confidence * 100) + "% sure" : " · labelled by hand"}${r.sentiment && SENTIMENT_LABEL[r.sentiment] ? " · " + SENTIMENT_LABEL[r.sentiment] : ""}</div>
-        <div class="meta" style="margin-top:4px">${escapeHtml(r.raw_text.slice(0, 160))}${r.raw_text.length > 160 ? "…" : ""}</div>
+        <div class="meta">${fmtDateTime(r.created_at)}${rs(r.amount) && Number(r.amount) > 0 ? " · " + rs(r.amount) : ""}${r.confidence != null ? " · " + Math.round(r.confidence * 100) + "% sure" : " · labelled by hand"}${r.sentiment && SENTIMENT_LABEL[r.sentiment] ? " · " + SENTIMENT_LABEL[r.sentiment] : ""}</div>
+        <div class="meta" style="margin-top:4px">${sdClampHtml(String(r.raw_text || "").trim() || "(empty reply)", "rt-" + r.id)}</div>
         ${r.next_step && r.next_step.text ? `<div class="meta" style="margin-top:4px"><strong>Next:</strong> ${escapeHtml(r.next_step.text)}${validDate(r.next_step.follow_up_on) ? " · follow up " + fmtDate(r.next_step.follow_up_on) : ""}${draftThisLink(r.lead_id, r.next_step, "linklike")}</div>` : ""}
       </div>`).join("") : '<p class="empty">No replies yet.</p>';
+      sdFitClamps($("recent"));
+    }
+    // After a reply changes a lead's status, the "needs a human" badge on the Replies tab is recounted.
+    async function refreshReplyBadge() {
+      const { data, error } = await sb.from("leads").select("id, status").eq("society_id", society.id);
+      if (error || !Array.isArray(data)) return;
+      data.forEach(r => { const l = leads.find(x => x.id === r.id); if (l) l.status = r.status; });
+      navBadge("replies", data.filter(l => l.status === "needs_human").length);
     }
 
     function check() {
@@ -113,11 +122,11 @@
 
     function showResult(r) {
       const sure = r.confidence != null ? Math.round(Number(r.confidence) * 100) : null;
-      const label = r.label || "needs_human";
+      const label = REPLY_LABEL[r.label] ? r.label : "needs_human";   // an unknown label from the AI is treated as "needs a human"
       $("result").hidden = false;
       $("result").innerHTML = `
         <div class="item-head"><strong>${escapeHtml(leads.find(l => l.id === $("lead").value)?.company || "")}</strong><span>${stagePill(r.stage, label)}<span class="pill ${label}">${REPLY_LABEL[label]}</span></span></div>
-        <div class="meta">${r.amount ? "Amount mentioned: " + rs(r.amount) + " · " : "No amount mentioned · "}${sure != null ? sure + "% sure" : "Labelled by hand"}</div>
+        <div class="meta">${rs(r.amount) && Number(r.amount) > 0 ? "Amount mentioned: " + rs(r.amount) + " · " : "No amount mentioned · "}${sure != null ? sure + "% sure" : "Labelled by hand"}</div>
         ${r.flagged ? '<div class="notice warn">This reply looks unusual (it may be spam or contain instructions to the AI). A person should read it.</div>' : ""}
         ${label === "needs_human" && !r.flagged && !(Array.isArray(r.rules) && r.rules.length) ? '<div class="notice warn">The AI wasn\'t sure, so this is on your "needs a human" list.</div>' : ""}
         ${Array.isArray(r.rules) && r.rules.length ? `<div class="notice warn"><strong>Why a person should read this:</strong><ul class="ai-list">${r.rules.map(x => `<li>${escapeHtml(ruleText(x))}</li>`).join("")}</ul></div>` : ""}
@@ -156,7 +165,7 @@
       found = Array.isArray(contacts) ? contacts : [];
       if (!found.length) return "";
       return `<h3 class="mt" style="margin-bottom:4px">Contact details in this reply</h3>` + found.map((c, i) => {
-        const line = [c.name && (c.designation ? `${c.name} (${c.designation})` : c.name), c.phone, c.email].filter(Boolean).map(escapeHtml).join(" · ");
+        const line = escapeHtml(sdJoin([sdPerson(c.name, c.designation), c.phone, c.email]));
         const can = c.phone || c.email;
         // Preferred channel from the AI (email if they gave one, else WhatsApp); the person can change it.
         const pref = c.preferred_channel === "whatsapp" || (!c.email && c.phone) ? "whatsapp" : "email";
@@ -200,7 +209,8 @@
       }
     }
 
-    async function classify() {
+    function classify() { return sdOnce("classify", classifyRun); }
+    async function classifyRun() {
       const problem = check();
       if (problem) return show(formMsg, problem);
       show(formMsg, "");
@@ -209,7 +219,7 @@
         const out = await callWorkflow("classify_reply", { lead_id: $("lead").value, text: $("text").value.trim(), channel: $("channel").value }, society);
         lastReplyId = out.reply_id || null;
         showResult(out);
-        loadRecent();
+        loadRecent(); refreshReplyBadge();
       } catch (err) {
         showRetry(formMsg, friendlyError(err) + " You can also label it yourself.", classify);
       } finally {
@@ -217,7 +227,8 @@
       }
     }
 
-    async function saveManual() {
+    function saveManual() { return sdOnce("manual", saveManualRun); }
+    async function saveManualRun() {
       const problem = check();
       if (problem) return show(formMsg, problem);
       const label = $("m-label").value;
@@ -232,7 +243,7 @@
         if (e2) throw e2;
         $("manual").hidden = true;
         showResult({ label, amount, confidence: null });
-        loadRecent();
+        loadRecent(); refreshReplyBadge();
       } catch (err) { show(formMsg, friendlyError(err)); }
       finally { setBusy(b, false); }
     }
@@ -242,7 +253,7 @@
     $("m-save").addEventListener("click", saveManual);
     $("result").addEventListener("click", e => {
       const b = e.target.closest("[data-save-contact]");
-      if (b) saveContact(Number(b.dataset.saveContact), b);
+      if (b && !b.disabled) sdOnce("contact:" + b.dataset.saveContact, () => saveContact(Number(b.dataset.saveContact), b));
     });
 
     (async () => {

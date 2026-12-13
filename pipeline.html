@@ -41,14 +41,14 @@
         .select("id, company, contact_name, status, amount_mentioned, last_contacted_at, events(name)")
         .eq("society_id", society.id).order("created_at", { ascending: false });
       if (error) return showRetry($("msg"), friendlyError(error), load);
-      leads = data;
+      leads = data.map(sdCleanLead);
       navBadge("replies", leads.filter(l => l.status === "needs_human").length);
       render();
     }
 
     const leadCard = l => `<div class="item" data-id="${l.id}">
       <div class="item-head"><strong>${escapeHtml(l.company)}</strong>${l.amount_mentioned ? `<span class="meta">${rs(l.amount_mentioned)}</span>` : ""}</div>
-      <div class="meta">${escapeHtml([l.contact_name, l.events && l.events.name, l.last_contacted_at ? "contacted " + fmtDate(l.last_contacted_at) : ""].filter(Boolean).join(" · "))}</div>
+      <div class="meta">${escapeHtml(sdJoin([l.contact_name, l.events && l.events.name, l.last_contacted_at ? "contacted " + fmtDate(l.last_contacted_at) : ""]))}</div>
       <div class="btn-row" style="margin-top:6px">
         <label class="meta" style="font-weight:400;margin:0">Move to
           <select data-move="${l.id}" aria-label="Move ${escapeHtml(l.company)}">${Object.entries(LEAD_STATUS).map(([k, v]) => `<option value="${k}"${k === l.status ? " selected" : ""}>${v}</option>`).join("")}</select>
@@ -87,10 +87,13 @@
     document.addEventListener("change", async (e) => {
       const id = e.target.dataset && e.target.dataset.move;
       if (!id) return;
+      const lead = leads.find(l => l.id === id);
       e.target.disabled = true;
       const { error } = await sb.from("leads").update({ status: e.target.value }).eq("id", id);
-      if (error) { e.target.disabled = false; return show($("msg"), friendlyError(error)); }
-      leads.find(l => l.id === id).status = e.target.value;
+      // A failed move puts the dropdown back, so the board never shows a status the database doesn't have.
+      if (error) { e.target.disabled = false; e.target.value = lead.status; return show($("msg"), friendlyError(error)); }
+      lead.status = e.target.value;
+      navBadge("replies", leads.filter(l => l.status === "needs_human").length);
       render();
     });
 

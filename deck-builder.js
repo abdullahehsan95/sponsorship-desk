@@ -113,7 +113,8 @@
       T("for", "chip", company ? `Prepared for ${company}` : "Prepared for our sponsors"),
     ];
     const coverItems = cover.filter(Boolean); cover.length = 0; cover.push(...coverItems);
-    if (lead && clean(lead.contact_name)) cover.push(T("attn", "meta", `Attention: ${clean(lead.contact_name)}${clean(lead.contact_designation) ? ", " + clean(lead.contact_designation) : ""}`));
+    const desig = lead && clean(lead.contact_designation).toLowerCase() !== clean(lead.contact_name).toLowerCase() ? clean(lead.contact_designation) : "";
+    if (lead && clean(lead.contact_name)) cover.push(T("attn", "meta", `Attention: ${clean(lead.contact_name)}${desig ? ", " + desig : ""}`));
 
     // 2. About the society & event (OI-1: gaps, never guesses)
     const about = [

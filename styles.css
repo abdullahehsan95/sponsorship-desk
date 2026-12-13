@@ -44,7 +44,8 @@
   --brand-2: #c4553a;
   --brand-ink: #ffffff;
   --brand-soft: #eaedf3;
-  --accent: #c4553a;
+  --accent: #b54a30;   /* 13 Dec: was #c4553a (4.2:1 on #f8f7f4); now 4.9:1 for small text */
+  --accent-ink: #ffffff;
   --grad: linear-gradient(135deg, #1c2b4a 0%, #2a3d66 100%);
   --grad-text: linear-gradient(120deg, #c4553a 10%, #b5862f 90%);
   --focus: rgba(28, 43, 74, .38);
@@ -76,6 +77,7 @@ html[data-theme="dark"] {
   --brand-ink: #111318;
   --brand-soft: rgba(226, 187, 106, .13);
   --accent: #e2836a;
+  --accent-ink: #16120f;   /* dark text on the light coral, 7:1 (white was 2.7:1) */
   --grad: linear-gradient(135deg, #e7c47a 0%, #d6a752 100%);
   --grad-text: linear-gradient(120deg, #ef9a80 10%, #e2bb6a 90%);
   --focus: rgba(226, 187, 106, .5);
@@ -1001,3 +1003,34 @@ footer { font-size: .84rem; }
 .found-email { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; color: var(--ink); }
 .found-email .use-email { max-width: 100%; overflow-wrap: anywhere; text-align: left; height: auto; }
 @media print { .notes-text { display: block; -webkit-line-clamp: unset; overflow: visible; } .notes-toggle { display: none; } }
+
+
+/* ---------------------------------------------------------------------
+   13 Dec audit: dirty data, long text, deep links, contrast, 375px
+   --------------------------------------------------------------------- */
+/* Long unbroken strings (URLs, emails, "Unbroken…Co") wrap instead of widening cards and grids. */
+.two-col > *, .stack > *, .board > *, .column, .item, .card, .item-head > *, .filters, .btn-row > * { min-width: 0; }
+.item, .card, .column, .notice, .meta, .to-card, .contact-row, .mail-text, .answer, .reply-facts, .next-step, .sd-toast, .sources li,
+.item-head strong, .db-insights dd, .account-menu .hint, .society-pill .sp-name { overflow-wrap: anywhere; }
+.item-head strong { min-width: 0; }
+.table td, .table th { overflow-wrap: anywhere; }
+/* Generic clamp + "Show more / Show less" (same pattern as the lead notes). */
+.clamp-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--clamp, 3); line-clamp: var(--clamp, 3); overflow: hidden; overflow-wrap: anywhere; white-space: pre-line; }
+.clamp-text.open { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
+.clamp-text.mail-text { max-height: none; }
+.clamp-toggle { margin-top: 2px; font-size: .88rem; }
+@media print { .clamp-text { display: block; -webkit-line-clamp: unset; overflow: visible; } .clamp-toggle { display: none; } }
+/* Deep-linked item: a clear outline in both themes once the async data has loaded. */
+.deep-link { outline: 3px solid var(--accent); outline-offset: 3px; border-color: var(--accent) !important; scroll-margin: 90px; transition: outline-color 1s; }
+.deep-link:focus { outline: 3px solid var(--accent); }
+/* Native dropdown lists: some browsers (Windows Chrome/Firefox) paint options white on white in dark mode. */
+select option, select optgroup { background-color: var(--card); color: var(--ink); }
+/* Text on the accent colour: white in light mode, near-black in dark mode (white on the light coral was 2.7:1). */
+.eyebrow b, .nav-badge { color: var(--accent-ink); }
+.nav-badge { background: var(--accent); }
+/* Disabled buttons stay readable (the 60% fade made ghost-button text fall below 3:1 in dark mode). */
+.btn:disabled { opacity: .72; }
+/* Quick start: steps not reached yet were faded to 55%, which put their text at 2.4:1. They now stay readable and
+   are told apart by a dashed border and a muted title instead. */
+.qs > li:not(.active):not(.done) { opacity: 1; border-style: dashed; background: transparent; }
+.qs > li:not(.active):not(.done) strong { color: var(--muted); }

@@ -103,16 +103,25 @@
       ]);
       packages = pk.error ? [] : pk.data;
       contactEmails = new Set((!lc || lc.error || !Array.isArray(lc.data) ? [] : lc.data).filter(c => c && c.email).map(c => c.lead_id));
-      leads = l.data;
+      // Cleaned for display and page logic ("null", "N/A", stray spaces, designation = name); nothing is written back.
+      leads = l.data.map(sdCleanLead);
       draftsByLead = {};
       d.data.forEach(x => (draftsByLead[x.lead_id] = draftsByLead[x.lead_id] || []).push(x));
+      // Top-bar badges from the rows this page already has, so a delete or import never leaves them stale.
+      navBadge("approvals", d.data.filter(x => x.status === "pending").length);
+      navBadge("replies", leads.filter(x => x.status === "needs_human").length);
       render();
-      // leads.html?lead=<id> (from Contacts or the quick start): jump to that company and open drafting.
-      const want = new URLSearchParams(location.search).get("lead");
-      if (firstRender && want && $("lead-" + want)) {
-        $("lead-" + want).scrollIntoView({ block: "center" });
-        const qs = new URLSearchParams(location.search);
-        if ($("lead-" + want).querySelector('[data-act="draft-open"]') || qs.get("type")) openDraftOptions(want, { type: qs.get("type"), channel: qs.get("channel") });
+      // leads.html?lead=<id> or leads.html#lead-<id> (Contacts, the quick start, Replies): once the list has loaded,
+      // jump to that company, outline it and open drafting.
+      const qs = new URLSearchParams(location.search);
+      const want = qs.get("lead") || (location.hash.match(/^#lead-([\w-]+)$/) || [])[1];
+      if (firstRender && want) {
+        if ($("search").value && !$("lead-" + want)) { $("search").value = ""; render(); }
+        const el = $("lead-" + want);
+        if (el) {
+          if (qs.get("lead") && (el.querySelector('[data-act="draft-open"]') || qs.get("type"))) openDraftOptions(want, { type: qs.get("type"), channel: qs.get("channel") });
+          sdFocusItem(el);
+        } else sdToast("That company isn't in your leads any more. It may have been deleted.", "warn");
       }
       firstRender = false;
     }
@@ -128,7 +137,7 @@
         const drafts = draftsByLead[x.id] || [];
         const open = drafts.find(dr => ["pending", "approved", "sending", "send_unknown"].includes(dr.status));
         return `<div class="item" id="lead-${x.id}">
-          <div class="item-head"><strong>${escapeHtml(x.company)}</strong><span class="pill ${x.status}">${LEAD_STATUS[x.status]}</span></div>
+          <div class="item-head"><strong>${escapeHtml(x.company)}</strong><span class="pill ${LEAD_STATUS[x.status] ? x.status : ""}">${LEAD_STATUS[x.status] || "New"}</span></div>
           <div class="meta lead-who">${whoLine(x)}</div>
           ${x.notes ? `<div class="lead-notes"><div class="meta notes-text${openNotes.has(x.id) ? " open" : ""}" id="notes-${x.id}">${escapeHtml(x.notes)}</div>
             <button type="button" class="linklike notes-toggle" data-act="notes" data-id="${x.id}" aria-controls="notes-${x.id}" aria-expanded="${openNotes.has(x.id)}" hidden>${openNotes.has(x.id) ? "Show less" : "Show more"}</button></div>` : ""}
@@ -177,9 +186,10 @@
       fitNotes();
     }
 
+    // "Name (Designation) · email · phone · event · amount", each part once, empty or "null" parts left out.
     function whoLine(x) {
-      const who = [x.contact_name && (x.contact_designation ? `${x.contact_name} (${x.contact_designation})` : x.contact_name), x.contact_email, x.contact_phone].filter(Boolean).join(" · ");
-      return `${escapeHtml(who || "No contact yet")}${x.events ? " · " + escapeHtml(x.events.name) : ""}${x.amount_mentioned ? " · " + rs(x.amount_mentioned) : ""}`;
+      const who = sdJoin([sdPerson(x.contact_name, x.contact_designation), x.contact_email, x.contact_phone]);
+      return escapeHtml(sdJoin([who || "No contact yet", x.events && x.events.name, x.amount_mentioned ? rs(x.amount_mentioned) : ""]));
     }
 
     // Long notes (e.g. Apollo keyword dumps) are clamped to 3 lines; "Show more" appears only when text is cut.
@@ -248,7 +258,7 @@
 
     // Who the message goes to, shown before drafting and saved on the draft.
     function recipient(lead, channel) {
-      const name = [lead.contact_name, lead.contact_designation && `(${lead.contact_designation})`].filter(Boolean).join(" ");
+      const name = sdPerson(lead.contact_name, lead.contact_designation);
       if (channel === "whatsapp") return { text: lead.contact_phone ? `For ${name || lead.company} on WhatsApp · ${lead.contact_phone}${isMobile(lead.contact_phone) ? "" : " (this doesn't look like a mobile number)"}`
                                                                  : `No WhatsApp number for ${lead.company} yet. You can still draft it and pick the chat yourself.`, warn: !isMobile(lead.contact_phone) };
       return { text: lead.contact_email ? `For ${name || lead.company} by email · ${lead.contact_email}` : `No email for ${lead.company} yet. Add one before sending.`, warn: !lead.contact_email };
@@ -303,20 +313,24 @@
       el.querySelector(".main-acts").hidden = false;
     }
 
-    async function draftWithAI(id, button) {
+    function draftWithAI(id, button) { return sdOnce("draft:" + id, () => draftWithAIRun(id, button)); }
+    async function draftWithAIRun(id, button) {
       const box = $("lead-" + id).querySelector(".notice");
       const channel = $("ch-" + id).value, language = $("lang-" + id).value, askInfo = askText(id), ask = askInfo.ask;
       const message_type = $("type-" + id).value, detail = detailFor(id);
       localStorage.setItem(PREF_KEY, JSON.stringify({ channel, language }));
       show(box, "");
       const lead = leads.find(x => x.id === id);
+      // Disabled straight away (before the usage check), so a quick double-click can't start a second draft.
+      setBusy(button, true, "Checking your plan…");
       // Friendly stop before calling the AI; the database enforces it anyway.
       const u = await refreshUsage(society);
       if (u && u.plan === "free" && u.drafts_this_month >= u.draft_limit) {
+        setBusy(button, false);
         show(box, "You've used this month's 10 free drafts. Upgrade to Pro for unlimited drafts, or write this one yourself.", "warn");
         return box.insertAdjacentHTML("beforeend", ' <a href="plan.html">See plans</a>');
       }
-      setBusy(button, true, "Drafting… (up to a minute)");
+      setBusy(button, false); setBusy(button, true, "Drafting… (up to a minute)");
       const startedAt = new Date(Date.now() - 5000).toISOString();
       try {
         const out = await callWorkflow("draft_outreach", { lead_id: id, event_id: lead.event_id || null, channel, language,
@@ -332,18 +346,24 @@
         showRetry(box, friendlyError(err), async () => {
           const { data } = await sb.from("drafts").select("id").eq("lead_id", id).gte("created_at", startedAt).order("created_at", { ascending: false }).limit(1);
           if (data && data.length) return (location.href = "approvals.html#d-" + data[0].id);
-          draftWithAI(id, button);
+          return draftWithAI(id, button);
         });
         box.insertAdjacentHTML("beforeend", ` <button class="btn small ghost" data-act="write" data-id="${id}">Write it myself</button>`);
       }
     }
 
-    async function writeMyself(id) {
+    function writeMyself(id, button) {
+      return sdOnce("write:" + id, async () => {
+        setBusy(button, true, "Opening…");
+        try { await writeMyselfRun(id); } finally { if (button && document.contains(button)) setBusy(button, false); }
+      });
+    }
+    async function writeMyselfRun(id) {
       const lead = leads.find(x => x.id === id);
       // WhatsApp messages have no subject; that is how the approval queue tells them apart.
       const opts = $("lead-" + id).querySelector(".draft-opts");
       const whatsapp = ((!opts.hidden && $("ch-" + id).value) || defaultChannel(lead)) === "whatsapp";
-      const first = lead.contact_name ? lead.contact_name.split(" ")[0] : "";
+      const first = sdText(lead.contact_name).split(" ")[0];
       const row = whatsapp
         ? { subject: null, body: `Assalam o Alaikum${first ? " " + first : ""},\n\n\n\n${society.name}` }
         : { subject: `Sponsorship opportunity for ${lead.company}`,
@@ -365,21 +385,21 @@
       if (b.dataset.act === "draft-open") openDraftOptions(id);
       if (b.dataset.act === "draft-close") closeDraftOptions(id);
       if (b.dataset.act === "draft") draftWithAI(id, b);
-      if (b.dataset.act === "write") writeMyself(id);
+      if (b.dataset.act === "write") writeMyself(id, b);
       if (b.dataset.act === "notes") toggleNotes(id);
       if (b.dataset.act === "use-email") useDetectedEmail(id, b);
       if (b.dataset.act === "delete") {
         const lead = leads.find(x => x.id === id);
         const n = (draftsByLead[id] || []).length;
         if (!(await sdConfirm({ title: `Delete ${lead.company}?`, message: `This also deletes its ${n ? n + " draft" + (n > 1 ? "s" : "") + " and any " : ""}replies and contacts. This can't be undone.`, confirmLabel: "Delete company", danger: true }))) return;
-        const del = async () => {
+        const del = () => sdOnce("delete:" + id, async () => {
           setBusy(b, true, "Deleting…");
           const { error } = await sb.from("leads").delete().eq("id", id);
           setBusy(b, false);
           if (error) return showRetry(msg, friendlyError(error), del);
           sdToast(`${lead.company} deleted.`);
-          load();
-        };
+          await load();
+        });
         del();
       }
     });
@@ -390,31 +410,34 @@
       if (id.startsWith("pkg-")) $("askf-" + id.slice(4)).hidden = e.target.value !== "other";
     });
 
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
+    form.addEventListener("submit", e => { e.preventDefault(); sdOnce("add-lead", addLead); });
+    async function addLead() {
       show(formMsg, "");
-      const company = $("company").value.trim();
+      const company = $("company").value.replace(/\s+/g, " ").trim();
       const email = $("email").value.trim();
       if (company.length < 2) return show(formMsg, "Enter the company's name.");
       if (!emailOk(email)) return show(formMsg, "That email address doesn't look right.");
-      if (leads.some(x => x.company.toLowerCase() === company.toLowerCase()) && !(await sdConfirm({ title: `${company} is already in your leads`, message: "Add it again as a second entry?", confirmLabel: "Add again" }))) return;
+      // Same company whatever the spacing, case or "Pvt Ltd" (the import uses the same rule).
+      const dup = leads.find(x => sdCompanyKey(x.company) === sdCompanyKey(company));
+      if (dup && !(await sdConfirm({ title: `${dup.company} is already in your leads`, message: `"${company}" looks like the same company. Add it again as a second entry?`, confirmLabel: "Add again" }))) return;
       // P0-3 (10 Dec): a company with no way to reach it can't be drafted to, so ask once before saving it.
       if (!email && !$("phone").value.trim() && !(await sdConfirm({ title: `No phone or email for ${company}`,
         message: "You'll need a phone number (for WhatsApp) or an email before you can send anything. Save it anyway and add one later?",
         confirmLabel: "Save anyway", cancelLabel: "Add a contact detail" }))) return $("email").focus();
       const b = $("add"); setBusy(b, true, "Adding…");
       const { error } = await sb.from("leads").insert({
-        society_id: society.id, company, contact_name: $("contact").value.trim() || null,
+        society_id: society.id, company, contact_name: $("contact").value.replace(/\s+/g, " ").trim() || null,
         contact_email: email || null, event_id: $("event").value || null,
-        contact_phone: normalisePhone($("phone").value), contact_designation: $("designation").value.trim() || null,
+        contact_phone: normalisePhone($("phone").value), contact_designation: $("designation").value.replace(/\s+/g, " ").trim() || null,
       });
       setBusy(b, false);
+      // On a failed save the typed details stay in the form, so nothing has to be typed again.
       if (error) return show(formMsg, friendlyError(error));
       ["company", "contact", "email", "phone", "designation"].forEach(k => $(k).value = "");
       show(formMsg, `${company} added. Tap "Draft with AI" on it when you're ready.`, "ok");
       $("company").focus();
-      load();
-    });
+      await load();
+    }
 
     // ---------- Import from a spreadsheet or pasted rows ----------
     const imp = { rows: [], headerRow: 0, mapping: [], source: "" };
@@ -505,7 +528,8 @@
       startPreview(lines.map(l => l.split(sep)), "Pasted rows");
     });
 
-    $("imp-go").addEventListener("click", async () => {
+    $("imp-go").addEventListener("click", () => sdOnce("import", runImport));
+    async function runImport() {
       const rows = summarise();
       if (!rows.length) return;
       const b = $("imp-go"); setBusy(b, true, "Importing…");
@@ -528,7 +552,7 @@
         showRetry(impMsg, friendlyError(err) + done, () => { load().then(() => { if (imp.rows.length) drawPreview(); }); });
         if (added) load();
       }
-    });
+    }
 
     const download = (name, text) => {
       const a = document.createElement("a");
