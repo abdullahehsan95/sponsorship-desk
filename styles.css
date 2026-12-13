@@ -992,3 +992,12 @@ section.block { padding-top: 84px; }
 .cta-band .frame-foot { border-top-color: rgba(242, 239, 232, .12); color: rgba(242, 239, 232, .55); }
 @media (max-width: 760px) { .cta-band .close-in { grid-template-columns: 1fr; padding: 40px 22px 30px; } }
 footer { font-size: .84rem; }
+
+/* Leads card (13 Dec): long notes clamp to 3 lines with Show more; "Use <email>" found in messy imports. */
+.lead-notes { margin: 2px 0 6px; }
+.notes-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.notes-text.open { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
+.notes-toggle { font-size: .85rem; margin-top: 2px; }
+.found-email { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; color: var(--ink); }
+.found-email .use-email { max-width: 100%; overflow-wrap: anywhere; text-align: left; height: auto; }
+@media print { .notes-text { display: block; -webkit-line-clamp: unset; overflow: visible; } .notes-toggle { display: none; } }

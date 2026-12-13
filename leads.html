@@ -84,7 +84,8 @@
     const formMsg = document.getElementById("form-msg");
     const form = document.getElementById("form");
     const $ = id => document.getElementById(id);
-    let society, leads = [], draftsByLead = {}, packages = [], firstRender = true;
+    let society, leads = [], draftsByLead = {}, packages = [], contactEmails = new Set(), firstRender = true;
+    const openNotes = new Set();   // lead ids whose long notes are shown in full
     const emailOk = e => !e || /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(e);
 
     async function load() {
@@ -95,8 +96,13 @@
       ]);
       if (l.error || d.error) return showRetry(msg, friendlyError(l.error || d.error), load);
       // Packages (added 12 Dec): the "Ask for" list. Missing table before that migration = no packages.
-      const pk = await sb.from("packages").select("id, name, amount, includes, event_ids, in_kind").eq("society_id", society.id).order("amount", { ascending: false });
+      // Also: leads with an extra contact that has an email (Contacts page, 13 Dec). Read-only; a failure just means none.
+      const [pk, lc] = await Promise.all([
+        sb.from("packages").select("id, name, amount, includes, event_ids, in_kind").eq("society_id", society.id).order("amount", { ascending: false }),
+        Promise.resolve().then(() => sb.from("lead_contacts").select("lead_id, email").eq("society_id", society.id)).catch(() => null),
+      ]);
       packages = pk.error ? [] : pk.data;
+      contactEmails = new Set((!lc || lc.error || !Array.isArray(lc.data) ? [] : lc.data).filter(c => c && c.email).map(c => c.lead_id));
       leads = l.data;
       draftsByLead = {};
       d.data.forEach(x => (draftsByLead[x.lead_id] = draftsByLead[x.lead_id] || []).push(x));
@@ -121,11 +127,11 @@
       $("list").innerHTML = rows.map(x => {
         const drafts = draftsByLead[x.id] || [];
         const open = drafts.find(dr => ["pending", "approved", "sending", "send_unknown"].includes(dr.status));
-        const who = [x.contact_name && (x.contact_designation ? `${x.contact_name} (${x.contact_designation})` : x.contact_name), x.contact_email, x.contact_phone].filter(Boolean).join(" · ");
         return `<div class="item" id="lead-${x.id}">
           <div class="item-head"><strong>${escapeHtml(x.company)}</strong><span class="pill ${x.status}">${LEAD_STATUS[x.status]}</span></div>
-          <div class="meta">${escapeHtml(who || "No contact yet")}${x.events ? " · " + escapeHtml(x.events.name) : ""}${x.amount_mentioned ? " · " + rs(x.amount_mentioned) : ""}</div>
-          ${x.notes ? `<div class="meta">${escapeHtml(x.notes)}</div>` : ""}
+          <div class="meta lead-who">${whoLine(x)}</div>
+          ${x.notes ? `<div class="lead-notes"><div class="meta notes-text${openNotes.has(x.id) ? " open" : ""}" id="notes-${x.id}">${escapeHtml(x.notes)}</div>
+            <button type="button" class="linklike notes-toggle" data-act="notes" data-id="${x.id}" aria-controls="notes-${x.id}" aria-expanded="${openNotes.has(x.id)}" hidden>${openNotes.has(x.id) ? "Show less" : "Show more"}</button></div>` : ""}
           <div class="notice" hidden></div>
           <div class="draft-opts" hidden>
             <div class="row2">
@@ -168,6 +174,56 @@
           </div>
         </div>`;
       }).join("");
+      fitNotes();
+    }
+
+    function whoLine(x) {
+      const who = [x.contact_name && (x.contact_designation ? `${x.contact_name} (${x.contact_designation})` : x.contact_name), x.contact_email, x.contact_phone].filter(Boolean).join(" · ");
+      return `${escapeHtml(who || "No contact yet")}${x.events ? " · " + escapeHtml(x.events.name) : ""}${x.amount_mentioned ? " · " + rs(x.amount_mentioned) : ""}`;
+    }
+
+    // Long notes (e.g. Apollo keyword dumps) are clamped to 3 lines; "Show more" appears only when text is cut.
+    function fitNotes() {
+      document.querySelectorAll("#list .notes-text").forEach(el => {
+        const btn = el.parentElement.querySelector(".notes-toggle");
+        if (el.classList.contains("open")) { btn.hidden = false; return; }
+        btn.hidden = el.clientHeight ? el.scrollHeight <= el.clientHeight + 2 : el.textContent.length <= 180;
+      });
+    }
+    let fitTimer;
+    window.addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitNotes, 150); });
+    function toggleNotes(id) {
+      const el = $("notes-" + id), btn = el.parentElement.querySelector(".notes-toggle");
+      const open = el.classList.toggle("open");
+      open ? openNotes.add(id) : openNotes.delete(id);
+      btn.textContent = open ? "Show less" : "Show more";
+      btn.setAttribute("aria-expanded", String(open));
+    }
+
+    // Messy imports (e.g. Apollo CSVs) sometimes put the email inside the contact name or the notes.
+    // If the lead and its contacts have no email, find one there and offer to save it; nothing is saved
+    // until the user clicks "Use ...".
+    const EMAIL_IN_TEXT = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+    function detectedEmail(lead) {
+      if ((lead.contact_email || "").trim() || contactEmails.has(lead.id)) return null;
+      for (const text of [lead.contact_name, lead.notes]) {
+        const m = String(text || "").match(EMAIL_IN_TEXT);
+        if (m && emailOk(m[0])) return m[0];
+      }
+      return null;
+    }
+    async function useDetectedEmail(id, b) {
+      const lead = leads.find(x => x.id === id), email = b.dataset.email;
+      if (!lead || !email || detectedEmail(lead) !== email) return;
+      const box = $("lead-" + id).querySelector(".notice");
+      show(box, "");
+      setBusy(b, true, "Saving…");
+      const { error } = await sb.from("leads").update({ contact_email: email }).eq("id", id);
+      if (error) { setBusy(b, false); return show(box, friendlyError(error)); }
+      lead.contact_email = email;
+      $("lead-" + id).querySelector(".lead-who").innerHTML = whoLine(lead);
+      showRecipient(id);
+      sdToast(`Saved ${email} as the email for ${lead.company}.`);
     }
 
     // Packages that cover this lead's event (a package with no events covers all of them).
@@ -200,7 +256,10 @@
     function showRecipient(id) {
       const lead = leads.find(x => x.id === id), r = recipient(lead, $("ch-" + id).value);
       const el = $("to-" + id);
-      el.innerHTML = escapeHtml(r.text) + (r.warn ? ` · <a href="contacts.html">Contacts</a>` : "");
+      const found = r.warn && $("ch-" + id).value === "email" ? detectedEmail(lead) : null;
+      el.innerHTML = escapeHtml(r.text) + (r.warn ? ` · <a href="contacts.html">Contacts</a>` : "")
+        + (found ? `<span class="found-email">Found in this lead's ${String(lead.contact_name || "").includes(found) ? "contact name" : "notes"}:
+           <button type="button" class="btn small ghost use-email" data-act="use-email" data-id="${id}" data-email="${escapeHtml(found)}">Use ${escapeHtml(found)}</button></span>` : "");
       el.style.color = r.warn ? "var(--warn-ink)" : "";
     }
     // Saves who and what a draft was for (columns from the 12 Dec migration; skipped quietly before it runs).
@@ -307,6 +366,8 @@
       if (b.dataset.act === "draft-close") closeDraftOptions(id);
       if (b.dataset.act === "draft") draftWithAI(id, b);
       if (b.dataset.act === "write") writeMyself(id);
+      if (b.dataset.act === "notes") toggleNotes(id);
+      if (b.dataset.act === "use-email") useDetectedEmail(id, b);
       if (b.dataset.act === "delete") {
         const lead = leads.find(x => x.id === id);
         const n = (draftsByLead[id] || []).length;
