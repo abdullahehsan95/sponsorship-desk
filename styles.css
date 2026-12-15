@@ -1034,3 +1034,11 @@ select option, select optgroup { background-color: var(--card); color: var(--ink
    are told apart by a dashed border and a muted title instead. */
 .qs > li:not(.active):not(.done) { opacity: 1; border-style: dashed; background: transparent; }
 .qs > li:not(.active):not(.done) strong { color: var(--muted); }
+
+/* 15 Dec: landing header on phones. Keep the theme toggle, Sign in and Sign up on one line (they wrapped at 390 px). */
+@media (max-width: 440px) {
+  .landing .top .nav { flex-wrap: nowrap; gap: 6px; }
+  .landing .top .nav .btn.small { padding-left: 11px; padding-right: 11px; white-space: nowrap; }
+  .landing .top .logo { font-size: 15px; white-space: nowrap; min-width: 0; }
+  .landing .top .xs-hide { display: none; }
+}
