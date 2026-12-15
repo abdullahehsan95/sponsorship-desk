@@ -98,7 +98,7 @@
       // Packages (added 12 Dec): the "Ask for" list. Missing table before that migration = no packages.
       // Also: leads with an extra contact that has an email (Contacts page, 13 Dec). Read-only; a failure just means none.
       const [pk, lc] = await Promise.all([
-        sb.from("packages").select("id, name, amount, includes, event_ids, in_kind").eq("society_id", society.id).order("amount", { ascending: false }),
+        sb.from("packages").select("id, name, amount, includes, event_ids, in_kind").eq("society_id", society.id).order("amount", { ascending: false, nullsFirst: false }),
         Promise.resolve().then(() => sb.from("lead_contacts").select("lead_id, email").eq("society_id", society.id)).catch(() => null),
       ]);
       packages = pk.error ? [] : pk.data;

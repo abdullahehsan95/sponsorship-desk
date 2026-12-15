@@ -207,7 +207,7 @@
     let events = [], pkgs = [];
     async function loadPackages() {
       const [p, e] = await Promise.all([
-        sb.from("packages").select("id, name, amount, includes, event_ids, in_kind").eq("society_id", society.id).order("amount", { ascending: false }),
+        sb.from("packages").select("id, name, amount, includes, event_ids, in_kind").eq("society_id", society.id).order("amount", { ascending: false, nullsFirst: false }),
         sb.from("events").select("id, name").eq("society_id", society.id).order("created_at"),
       ]);
       if (p.error) { $("packages").hidden = true; return; }      // table not there yet

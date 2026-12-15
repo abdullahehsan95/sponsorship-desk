@@ -177,15 +177,20 @@ function toCsv(rows) {
 // loaded the first time someone imports, so other pages stay light.
 // ---------------------------------------------------------------------
 let _xlsx;
+// 15 Dec: the spreadsheet reader is served from this site (vendor/, SheetJS 0.18.5 from npm) because cdn.sheetjs.com
+// failed to load on a test laptop and broke Excel import. The SheetJS CDN stays as a fallback.
+const SHEETJS_SOURCES = ["vendor/xlsx.full.min.js", "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"];
 function loadSheetJs() {
   if (window.XLSX) return Promise.resolve(window.XLSX);
-  return _xlsx ||= new Promise((resolve, reject) => {
+  const tryLoad = i => new Promise((resolve, reject) => {
+    if (i >= SHEETJS_SOURCES.length) return reject(new Error("Failed to fetch the spreadsheet reader"));
     const s = document.createElement("script");
-    s.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
-    s.onload = () => resolve(window.XLSX);
-    s.onerror = () => { _xlsx = null; reject(new Error("Failed to fetch the spreadsheet reader")); };
+    s.src = SHEETJS_SOURCES[i];
+    s.onload = () => window.XLSX ? resolve(window.XLSX) : tryLoad(i + 1).then(resolve, reject);
+    s.onerror = () => { s.remove(); tryLoad(i + 1).then(resolve, reject); };
     document.head.appendChild(s);
   });
+  return _xlsx ||= tryLoad(0).catch(e => { _xlsx = null; throw e; });
 }
 
 async function readSheetFile(file) {
