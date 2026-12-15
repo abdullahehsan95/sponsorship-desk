@@ -1,0 +1,12 @@
+Sr#,Company,POC,Designation,Phone,Email,Remarks
+1,Northwind Juices (Demo),Ayesha Khan,Brand Manager,0300 5550101,ayesha.khan@northwind.example,"Past sponsor 2026, gave drinks in kind"
+2,Bluepeak Bank (Demo),Omar Siddiqui,CSR Lead,0321 5550102,omar.siddiqui@bluepeak.example,"Past sponsor, renewed for workshops"
+3,CamGear Pakistan (Demo),Fatima Rehman,Marketing Executive,,fatima@camgear.example,"Email only. Camera gear, past sponsor"
+4,Chai Point Cafe (Demo),Bilal Ahmed,Owner,0333 5550104,,Phone only. Prefers WhatsApp
+5,Skyline Telecom (Demo),Sana Mirza,Youth Marketing Lead,0300 5550105 / 042 5550105,sana.mirza@skyline.example,Two numbers in one cell
+6,Pixel Studios (Demo),Hamza Tariq sales@pixelstudios.example,Partnerships,,,Email hidden in the contact name
+7,Urban Threads (Demo),Mariam Javed,Head of Brand,,,No email column. Contact: mariam@urbanthreads.example
+8,Crunchy Bites (Demo),Usman Ali,Trade Marketing,0345 5550108,usman.ali@crunchy,Email looks wrong on purpose (no .com)
+9,Acme Telecom (Demo),Sara Ali,Brand Manager,,sara@acme-demo.example,"Duplicate on purpose: you add this company in quick start, so import should skip it"
+10,,Nobody,,,,Row with no company: should be skipped
+11,StreamBox Pakistan (Demo),Zainab Hussain,Content Partnerships,+92 300 5550111,zainab@streambox.example,"Streaming app, good fit for a film festival"
