@@ -60,10 +60,19 @@
           type: x.status === "failed" ? "failed" : x.workflow === "ask_deck" ? "question" : x.workflow === "index_deck" ? "document" : "run",
           failed: x.status === "failed", at: x.created_at,
           title: WORKFLOW_LABEL[x.workflow] || x.workflow,
-          sub: x.status === "failed" ? "Didn't finish. Nothing was lost; you can try again." : (x.duration_ms ? `took ${(x.duration_ms / 1000).toFixed(1)}s` : ""),
+          sub: x.status === "failed" ? failReason(x.error) : (x.duration_ms ? `took ${(x.duration_ms / 1000).toFixed(1)}s` : ""),
           pill: x.status === "failed" ? ["failed", "Failed"] : ["ok", "Done"] })),
       ].sort((p, q) => new Date(q.at) - new Date(p.at));
       render();
+    }
+
+    // Plain-language reasons for refusals we know; anything else keeps the generic line.
+    function failReason(err) {
+      const e = String(err || "");
+      if (e.includes("recipient_changed_since_approval")) return "Not sent: the sponsor's email changed after approval. Approve the draft again, then send.";
+      if (e.includes("sending_disabled") || e.includes("sending_paused")) return "Not sent: sending is paused by the owner.";
+      if (e.includes("not_approved")) return "Not sent: the draft needs approval first.";
+      return "Didn't finish. Nothing was lost; you can try again.";
     }
 
     function render() {
