@@ -96,7 +96,7 @@
       const paused = sendConfigured && sendState && !sendState.sending_enabled;
       $("paused").hidden = !paused;
       $("paused").textContent = testModeOn()
-        ? "Sending from the desk Gmail is paused right now. Test mode is on, so emails can only go to the desk inbox, through \"Send email\". You can still copy the text for checking."
+        ? "Sending from the desk Gmail is paused right now. Test mode is on, so emails can only go to the test inbox, through \"Send email\". You can still copy the text for checking."
         : "Sending from the desk Gmail is paused right now. You can still open an approved email in your email app, then press \"Mark as sent\".";
     }
 
@@ -157,12 +157,12 @@
         const mailto = !test && to ? `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(d.subject || "")}&body=${encodeURIComponent(d.body)}` : "";
         const canSend = sendOn() && !!to;
         actions = `
-          ${canSend ? `<button class="btn" data-act="send">Send email${test ? " (to the desk inbox: test mode)" : ""}</button>` : ""}
+          ${canSend ? `<button class="btn" data-act="send">Send email${test ? " (test mode: to the test inbox)" : ""}</button>` : ""}
           <button class="btn ${canSend ? "ghost" : ""}" data-act="copy">${test ? "Copy text (for checking only, sends nothing)" : "Copy email"}</button>
           ${mailto ? `<a class="btn ghost" href="${mailto}" data-role="mailto">Open in email app</a>` : ""}
           ${test ? "" : `<button class="btn ghost" data-act="mark">Mark as sent</button>`}
           <button class="btn ghost" data-act="save">Save changes</button>
-          ${test ? `<span class="meta" data-role="test-note">Test mode is on: "Open in email app" and "Mark as sent" are off for emails. Only the desk inbox may receive a test email.</span>` : ""}`;
+          ${test ? `<span class="meta" data-role="test-note">Test mode is on: "Open in email app" and "Mark as sent" are off for emails. Only the test inbox set by the owner may receive a test email.</span>` : ""}`;
       } else if (d.status === "sending") {
         const a = attempts[d.id];
         const old = a && Date.now() - new Date(a.claimed_at).getTime() > 10 * 60 * 1000;
@@ -324,7 +324,7 @@
         if (action === "copy-number") { await copyText(d.to_phone || (d.leads || {}).contact_phone || "", button); setBusy(button, false); return; }
         if (action === "copy") { await copyText(wa ? body : `Subject: ${subject}\n\n${body}`, button); setBusy(button, false); return; }
         if (action === "mark") {
-          if (!wa && testModeOn()) { setBusy(button, false); return show(box, 'Test mode is on: emails can only go to the desk inbox, using "Send email".'); }
+          if (!wa && testModeOn()) { setBusy(button, false); return show(box, 'Test mode is on: emails can only go to the test inbox, using "Send email".'); }
           if (changed) { setBusy(button, false); return show(box, `You've changed this ${wa ? "message" : "email"}. Save it first; it will need approval again.`); }
           if (!(await sdConfirm({ title: wa ? "Mark this message as sent?" : "Mark this email as sent?", message: wa ? "Do this after you've sent it on WhatsApp. The company moves to Contacted." : "Do this after you've sent it from your email app. The company moves to Contacted.", confirmLabel: "Mark as sent" }))) { setBusy(button, false); return; }
           await markSent(d);
@@ -334,7 +334,7 @@
           const to = approvedTo(d);
           if (!to) { setBusy(button, false); return show(box, "There's no approved address for this email. Approve it again (or add an address on the Leads page first)."); }
           if (!(await sdConfirm({ title: "Send this email?", message: testModeOn()
-                ? `Test mode is on: it goes ONLY to the desk inbox, marked "would go to ${to}". No company or society receives it.`
+                ? `Test mode is on: it goes ONLY to the test inbox set by the owner, marked "would go to ${to}". No company or society receives it.`
                 : `It goes from the shared desk Gmail to ${to}, the address that was approved.`, confirmLabel: "Send email" }))) { setBusy(button, false); return; }
           const out = await callWorkflow("send_email", { draft_id: id }, society, { timeoutMs: 150000 });
           // n8n marks the draft sent and the lead contacted.
