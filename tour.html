@@ -70,12 +70,16 @@
     html:not([data-theme="dark"]) .wa .bubble.out { background: #d9fdd3; color: #111b21; }
     .wa .bubble.in { background: #202c33; color: #e9edef; }
     html:not([data-theme="dark"]) .wa .bubble.in { background: #fff; color: #111b21; }
-    .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .cols > div { background: var(--surface-3); border: 1px solid var(--line); border-radius: 12px; padding: 8px; min-height: 160px; }
-    .cols h4 { margin: 2px 2px 8px; font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .cols { --gap: 8px; --pad: 8px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+    .cols > div { background: var(--surface-3); border: 1px solid var(--line); border-radius: 12px; padding: var(--pad); min-height: 160px; }
+    .cols h4 { margin: 2px 2px 8px; font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; min-height: 2.6em; }
+    .cols .item { font-size: .8rem; overflow-wrap: normal; word-break: normal; -webkit-hyphens: auto; hyphens: auto; }
+    .cols .slot { visibility: hidden; }  /* keeps a place in "Interested" for the moving card, so it doesn't land on Crunch Foods */
+    @media (max-width: 480px) { .cols { --gap: 6px; --pad: 6px; } .cols h4 { font-size: .64rem; letter-spacing: .03em; } .cols .item { font-size: .72rem; padding: 8px; } }
+    @media (max-width: 360px) { .cols { --gap: 4px; --pad: 4px; } .cols .item { font-size: .68rem; padding: 6px 5px; } }
     .mover { opacity: 0; }
     .in .mover { animation: move 2.4s var(--ease) 1s both; }
-    @keyframes move { 0% { opacity: 1; transform: translateX(0); } 45% { opacity: 1; transform: translateX(0); } 100% { opacity: 1; transform: translateX(calc(100% + 8px)); } }
+    @keyframes move { 0% { opacity: 1; transform: translateX(0); } 45% { opacity: 1; transform: translateX(0); } 100% { opacity: 1; transform: translateX(calc(100% + 2 * var(--pad) + 2px + var(--gap))); } }  /* one column across: card + padding + borders + gap */
     .role { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--surface-3); }
     .meter { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; margin: 6px 0 12px; }
     .meter span { display: block; height: 100%; background: var(--grad); width: 0; transition: width 1.4s var(--ease) .4s; }
@@ -90,7 +94,7 @@
       <a class="logo" href="index.html">Sponsorship <span>Desk</span></a>
       <nav class="nav" id="nav">
         <a class="btn ghost small" href="signin.html">Sign in</a>
-        <a class="btn small" href="signup.html">Sign up free</a>
+        <a class="btn small" href="signup.html">Sign up<span class="xs-hide"> free</span></a>
       </nav>
     </div>
   </header>
@@ -100,8 +104,8 @@
       <span class="eyebrow"><b>Tour</b> Every feature, in the order you'll use it</span>
       <h1>From your deck to a <span class="grad-text">signed sponsor</span></h1>
       <p>Your first AI draft takes about 3 minutes. Everything after that is optional, and each step makes the desk more useful.</p>
-      <nav class="toc" id="toc" aria-label="Features"></nav>
     </section>
+    <nav class="toc" id="toc" aria-label="Features"></nav>
 
     <section class="step" id="quick-start" data-title="Quick start">
       <div class="copy reveal">
@@ -246,9 +250,9 @@
       </div>
       <div class="scene">
         <div class="cols">
-          <div><h4>Contacted</h4><div class="item mover" style="font-size:.8rem">Northwind</div><div class="item a a2" style="font-size:.8rem">Bluefin Bank</div></div>
-          <div><h4>Interested</h4><div class="item a a3" style="font-size:.8rem">Crunch Foods</div></div>
-          <div><h4>Needs a human</h4><div class="item a a4" style="font-size:.8rem">Evergreen</div></div>
+          <div><h4>Contacted</h4><div class="item mover">Northwind</div><div class="item a a2">Bluefin Bank</div></div>
+          <div><h4>Interested</h4><div class="item slot" aria-hidden="true">Northwind</div><div class="item a a3">Crunch Foods</div></div>
+          <div><h4>Needs a human</h4><div class="item a a4">Evergreen</div></div>
         </div>
       </div>
     </section>
@@ -342,7 +346,8 @@
       if (!e.isIntersecting) return;
       toc.querySelectorAll("a").forEach(a => {
         const on = a.getAttribute("href") === "#" + e.target.id; a.classList.toggle("on", on);
-        if (on && a.scrollIntoView) a.scrollIntoView({ inline: "center", block: "nearest", behavior: reduce ? "auto" : "smooth" });
+        // Scroll only the menu sideways. scrollIntoView would also scroll the page and fight the reader's own scrolling.
+        if (on) toc.scrollTo({ left: a.offsetLeft - (toc.clientWidth - a.offsetWidth) / 2, behavior: reduce ? "auto" : "smooth" });
       });
     }), { rootMargin: "-45% 0px -50% 0px" });
     steps.forEach(s => spy.observe(s));

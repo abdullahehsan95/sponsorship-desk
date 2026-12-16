@@ -959,6 +959,7 @@ section.block { padding-top: 84px; }
 .rail-nav button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; font-size: 1rem; transition: border-color var(--t), transform var(--t-fast); }
 .rail-nav button:hover { border-color: var(--ink); }
 .rail-nav button:active { transform: scale(.95); }
+.rail-nav button:disabled { opacity: .35; cursor: default; transform: none; border-color: var(--line); }
 @media (max-width: 760px) { .rail { grid-auto-columns: 84%; } }
 .chat { margin-top: 16px; }
 .bubble.out { background: var(--brand); color: var(--brand-ink); }
@@ -1042,3 +1043,18 @@ select option, select optgroup { background-color: var(--card); color: var(--ink
   .landing .top .logo { font-size: 15px; white-space: nowrap; min-width: 0; }
   .landing .top .xs-hide { display: none; }
 }
+
+/* 16 Dec: landing and tour scroll/layout fixes.
+   Section links (#pricing, tour menu): html already keeps 130px clear under the header via scroll-padding-top,
+   so the app's extra :target margin would land the section ~300px down the screen. */
+.landing :target { scroll-margin-top: 0; }
+/* Under 400 px the one-line logo ran under the theme toggle. Stack it on two lines there instead. */
+@media (max-width: 400px) {
+  .landing .top .logo { display: grid; grid-template-columns: auto auto; column-gap: 8px; align-items: center; line-height: 1.05; font-size: 14px; }
+  .landing .top .logo::before { grid-row: span 2; }
+}
+@media (max-width: 340px) {
+  .landing .top .logo { grid-template-columns: auto; }
+  .landing .top .logo::before { display: none; }
+}
+
