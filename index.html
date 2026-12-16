@@ -246,8 +246,12 @@
     (function () {
       const rail = document.getElementById("rail");
       const step = dir => { const c = rail.querySelector(".card"); rail.scrollBy({ left: dir * (c ? c.offsetWidth + 16 : 320), behavior: "smooth" }); };
-      document.getElementById("rail-prev").addEventListener("click", () => step(-1));
-      document.getElementById("rail-next").addEventListener("click", () => step(1));
+      const prev = document.getElementById("rail-prev"), next = document.getElementById("rail-next");
+      prev.addEventListener("click", () => step(-1));
+      next.addEventListener("click", () => step(1));
+      // Grey out an arrow at the first or last slide, so a press that can't move the rail doesn't look broken.
+      const ends = () => { prev.disabled = rail.scrollLeft < 4; next.disabled = rail.scrollLeft + rail.clientWidth > rail.scrollWidth - 4; };
+      rail.addEventListener("scroll", ends, { passive: true }); addEventListener("resize", ends); ends();
     })();
 
     // Type out the sample draft once it scrolls into view.
