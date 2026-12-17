@@ -36,6 +36,7 @@
     const msg = document.getElementById("msg");
     const $ = id => document.getElementById(id);
     let society, drafts = [], tab = "pending";
+    let pdfFiles = [];   // the society's saved PDFs, for "Attach a PDF"
     const TABS = [["pending", "Waiting"], ["approved", "Ready to send"], ["sent", "Sent"], ["rejected", "Rejected"]];
     const sendConfigured = !!(cfg.N8N && cfg.N8N.send_email);
     // P0-8: the database says whether desk sending is on (get_send_status). null = the database does not have
@@ -49,6 +50,7 @@
     // current address as a stand-in. Without P0-8 in the database, the old rule (draft address, else company address).
     const approvedTo = d => ("approved_to_email" in d) ? (d.approved_to_email || "") : (d.to_email || (d.leads || {}).contact_email || "");
     let evidence = {};   // latest owner evidence per attempt (P0-8 v4)
+    let contactsByLead = {};
     const SMTP_RESULT = { to_accepted: "the To address was accepted", no_recipient_accepted: "no recipient was accepted",
       smtp_not_reached: "the send step never reached the mail server", to_rejected_copy_accepted: "the To address was rejected (only the copy was accepted)", unclear: "unclear" };
     const RELEASABLE = ["no_recipient_accepted", "smtp_not_reached", "to_rejected_copy_accepted"];
@@ -63,11 +65,21 @@
       // message_type and meta come from the 10 Dec migration; older databases fall back to the columns they have.
       // approved_to_email comes from P0-8 (the address the approver saw); older databases don't have it.
       const colErr = e => e && /column|relationship|schema cache/i.test(e.message || "");
-      let { data, error } = await build(sb.from("drafts").select(full + ", message_type, meta, approved_to_email"));
+      // attachment_path / approved_attachment come from the 18 Dec migration (deck PDF attached to an email).
+      let { data, error } = await build(sb.from("drafts").select(full + ", message_type, meta, approved_to_email, extra_to, approved_extra_to, attachment_path, approved_attachment"));
+      if (colErr(error)) ({ data, error } = await build(sb.from("drafts").select(full + ", message_type, meta, approved_to_email, extra_to, approved_extra_to")));
+      if (colErr(error)) ({ data, error } = await build(sb.from("drafts").select(full + ", message_type, meta, approved_to_email")));
       if (colErr(error)) ({ data, error } = await build(sb.from("drafts").select(full + ", message_type, meta")));
       if (colErr(error)) ({ data, error } = await selectWithFallback("drafts", full, base, build));
       if (error) return showRetry(msg, friendlyError(error), load);
       drafts = data.map(d => d.leads ? Object.assign({}, d, { leads: sdCleanLead(d.leads) }) : d);
+      // Extra people at each company (Contacts page), so an email can go to any of them.
+      const lc = await Promise.resolve().then(() => sb.from("lead_contacts").select("id, lead_id, name, email").eq("society_id", society.id).not("email", "is", null).order("created_at")).catch(() => null);
+      contactsByLead = {};
+      ((lc && !lc.error && lc.data) || []).forEach(c => (contactsByLead[c.lead_id] = contactsByLead[c.lead_id] || []).push(c));
+      // The society's saved PDFs (uploaded decks and decks saved from Make a deck), newest first, for attaching.
+      const uf = await Promise.resolve().then(() => sb.from("uploaded_files").select("file_name, storage_path, created_at").eq("society_id", society.id).order("created_at", { ascending: false }).limit(50)).catch(() => null);
+      pdfFiles = ((uf && !uf.error && uf.data) || []).filter(f => /\.pdf$/i.test(f.file_name || ""));
       navBadge("approvals", drafts.filter(d => d.status === "pending").length);
       await loadSendInfo();
       render();
@@ -128,7 +140,8 @@
       const toEmail = (d.status === "approved" || LOCKED.includes(d.status)) ? approvedTo(d) : (d.to_email || lead.contact_email || "");
       const addr = wa ? toPhone : toEmail;
       // The name is left out when it is only the address again (messy imports put the email in the name).
-      const to = addr ? sdJoin([toName, addr]) : wa ? "No WhatsApp number for this contact yet" : "No email for this contact yet";
+      const extras = wa ? [] : extraOf(d);
+      const to = (addr ? sdJoin([toName, addr]) : wa ? "No WhatsApp number for this contact yet" : "No email for this contact yet") + (extras.length ? ", " + extras.join(", ") : "");
       const chips = [d.message_type && MESSAGE_TYPE[d.message_type], d.language && LANGUAGE_LABEL[d.language], d.ask && "Asking for " + d.ask].filter(Boolean);
       const urdu = d.language === "urdu";
       const waFor = wa ? `<div class="to-card">
@@ -154,7 +167,7 @@
         // outside test mode only, the person's own email app to the APPROVED address, then "Mark as sent".
         const to = approvedTo(d);
         const test = testModeOn();
-        const mailto = !test && to ? `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(d.subject || "")}&body=${encodeURIComponent(d.body)}` : "";
+        const mailto = !test && to ? `mailto:${[to].concat(extraOf(d)).map(encodeURIComponent).join(",")}?subject=${encodeURIComponent(d.subject || "")}&body=${encodeURIComponent(d.body)}` : "";
         const canSend = sendOn() && !!to;
         actions = `
           ${canSend ? `<button class="btn" data-act="send">Send email${test ? " (test mode: to the test inbox)" : ""}</button>` : ""}
@@ -196,17 +209,77 @@
         ${waFor}
         <div class="field mt" ${wa ? "hidden" : ""}><label for="s-${d.id}">Subject</label><input id="s-${d.id}" value="${escapeHtml(d.subject || "")}" ${editable ? "" : "readonly"}></div>
         <div class="field ${wa ? "mt" : ""}"><label for="b-${d.id}">${wa ? "WhatsApp message" : "Email"}</label><textarea id="b-${d.id}" rows="${wa ? 7 : 10}" ${urdu ? 'dir="rtl" lang="ur" class="urdu"' : ""} ${editable ? "" : "readonly"}>${escapeHtml(d.body)}</textarea></div>
+        ${!wa && editable ? recipientPicker(d, toEmail) : ""}
+        ${!wa ? attachmentBlock(d, editable) : ""}
         ${lockNote(d)}
         ${aiNotes(d)}
         ${d.status === "approved" ? `<div class="meta">Editing an approved ${wa ? "message" : "email"} sends it back for approval.</div>` : ""}
         ${snapshotNote(d, wa)}
         <div class="notice" data-role="act-box" hidden></div>
-        <div class="btn-row">${actions}</div>
+        <div class="btn-row">${actions}${editable && wa ? `<button class="btn ghost" data-act="deck-link">Add deck link</button>` : ""}</div>
       </article>`;
     }
 
     // P0-8: desk sending goes only to the address the approver approved. Emails approved before P0-8 have no such
     // address yet, so they need one more approval before the desk can send them (Mark as sent still works).
+    // Who an email goes to: the company's main contact or anyone saved for it on the Contacts page, or a new person.
+    // Changing it saves the draft's address; an approved email then needs approval again (the database does that).
+    // Extra To addresses: the approved snapshot once approved or locked, else what's typed on the draft.
+    function extraOf(d) {
+      const v = (d.status === "approved" || LOCKED.includes(d.status) || d.status === "sent") && "approved_extra_to" in d ? d.approved_extra_to : d.extra_to;
+      return Array.isArray(v) ? v : [];
+    }
+
+    // Deck PDF attached to an email (18 Dec). Before approval a member picks one of the society's saved PDFs; once
+    // approved, the snapshot the approver saw is what workflow 7 attaches. Changing it needs approval again.
+    const fileName = path => { const f = pdfFiles.find(x => x.storage_path === path); return f ? f.file_name : (path || "").split("/").pop(); };
+    function attachedOf(d) {
+      return (d.status === "approved" || LOCKED.includes(d.status) || d.status === "sent") && "approved_attachment" in d ? d.approved_attachment : d.attachment_path;
+    }
+    function attachmentBlock(d, editable) {
+      if (!("attachment_path" in d)) return "";
+      const cur = attachedOf(d);
+      if (!editable) return cur ? `<div class="meta">Attached: ${escapeHtml(fileName(cur))} (PDF)</div>` : "";
+      const co = ((d.leads || {}).company || "").toLowerCase().trim();
+      const list = pdfFiles.slice().sort((a, b) => (co && b.file_name.toLowerCase().includes(co)) - (co && a.file_name.toLowerCase().includes(co)));
+      if (d.attachment_path && !list.some(f => f.storage_path === d.attachment_path)) list.unshift({ storage_path: d.attachment_path, file_name: fileName(d.attachment_path) });
+      if (!list.length) return `<div class="meta mt">No PDF to attach yet. Upload your deck on the Deck page, or save one from Make a deck.</div>`;
+      return `<div class="field mt">
+          <label for="pdf-${d.id}">Attach a PDF <span class="hint">(sent as an attachment with this email)</span></label>
+          <select id="pdf-${d.id}" data-role="pdf-pick">
+            <option value="" ${d.attachment_path ? "" : "selected"}>No attachment</option>
+            ${list.map(f => `<option value="${escapeHtml(f.storage_path)}" ${f.storage_path === d.attachment_path ? "selected" : ""}>${escapeHtml(f.file_name)}</option>`).join("")}
+          </select>
+        </div>`;
+    }
+
+    function recipientPicker(d, current) {
+      const lead = d.leads || {};
+      const people = [];
+      if (lead.contact_email) people.push({ name: lead.contact_name, email: lead.contact_email, main: true });
+      (contactsByLead[d.lead_id] || []).forEach(c => { if (!people.some(p => p.email.toLowerCase() === c.email.toLowerCase())) people.push({ name: c.name, email: c.email }); });
+      const cur = (current || "").toLowerCase();
+      if (cur && !people.some(p => p.email.toLowerCase() === cur)) people.unshift({ name: d.to_name, email: current });
+      const opt = p => `<option value="${escapeHtml(p.email)}" ${p.email.toLowerCase() === cur ? "selected" : ""}>${escapeHtml(sdJoin([p.name, p.email]))}${p.main ? " (main contact)" : ""}</option>`;
+      return `<div class="field mt" data-role="to-box">
+          <label for="to-${d.id}">Send to</label>
+          <div class="row2" style="align-items:center">
+            <select id="to-${d.id}" data-role="to-pick">${people.length ? "" : `<option value="">No email yet</option>`}${people.map(opt).join("")}<option value="__new">Add a new person…</option></select>
+            <button class="btn ghost small" type="button" data-act="copy-draft">Copy this draft for another person</button>
+          </div>
+          ${"extra_to" in d ? `<label class="mt" for="x-${d.id}" style="display:block">Also send to <span class="hint">(up to 5 more addresses, separated by commas)</span></label>
+          <div class="row2" style="align-items:center">
+            <input id="x-${d.id}" data-role="extra-to" maxlength="600" placeholder="e.g. marketing@company.com, ceo@company.com" value="${escapeHtml((d.extra_to || []).join(", "))}">
+            <button class="btn ghost small" type="button" data-act="save-extra">Save addresses</button>
+          </div>` : ""}
+          <div class="row2 mt" data-role="new-contact" hidden>
+            <input data-role="nc-name" maxlength="120" placeholder="Name (optional)" aria-label="New contact's name">
+            <input data-role="nc-email" type="email" maxlength="200" placeholder="name@company.com" aria-label="New contact's email">
+            <button class="btn small" type="button" data-act="add-contact">Save and use</button>
+          </div>
+        </div>`;
+    }
+
     function snapshotNote(d, wa) {
       if (wa || d.status !== "approved" || sendState === null || !("approved_to_email" in d)) return "";
       if (d.approved_to_email) return `<div class="meta">Approved to go to ${escapeHtml(d.approved_to_email)}.</div>`;
@@ -265,6 +338,87 @@
       };
       setBusy(button, true);
       try {
+        if (action === "deck-link") {
+          const { data: files, error } = await sb.from("uploaded_files").select("file_name, storage_path, created_at").eq("society_id", society.id).order("created_at", { ascending: false }).limit(50);
+          if (error) throw error;
+          const pdfs = (files || []).filter(f => /\.pdf$/i.test(f.file_name));
+          const co = ((d.leads || {}).company || "").toLowerCase().trim();
+          // A deck saved from Make a deck for this company wins; otherwise the newest PDF.
+          const pdf = (co && pdfs.find(f => f.file_name.toLowerCase().includes(co))) || pdfs[0];
+          setBusy(button, false);
+          if (!pdf) return show(box, "No deck yet. Upload your deck PDF on the Deck page (or save one from Make a deck), then add the link.");
+          const { data: link, error: e2 } = await sb.storage.from("society-files").createSignedUrl(pdf.storage_path, 60 * 60 * 24 * 30);
+          if (e2) throw e2;
+          const ta = $("b-" + id);
+          if (ta.value.includes(link.signedUrl)) return;
+          ta.value = ta.value.replace(/\s+$/, "") + `\n\n${wa ? "Our sponsorship deck" : "Our sponsorship deck (PDF)"}: ${link.signedUrl}`;
+          return show(box, `Link to ${pdf.file_name} added at the end. It opens for 30 days. ${d.status === "approved" ? "Save it; it will need approval again." : "Save or approve to keep it."}`, "ok");
+        }
+        if (action === "pdf-pick") {
+          const sel = $("pdf-" + id);
+          const path = sel ? sel.value || null : null;
+          if (changed) { if (sel) sel.value = d.attachment_path || ""; setBusy(button, false); return show(box, "Save your changes to the text first, then choose the PDF."); }
+          if (path === (d.attachment_path || null)) { setBusy(button, false); return; }
+          const wasApproved = d.status === "approved";
+          await update({ attachment_path: path });
+          await load();
+          const r = drafts.find(x => x.id === id);
+          const text = path ? `${fileName(path)} will be attached.` : "No PDF will be attached.";
+          if (r && tabOf(r) === tab) show($("d-" + id).querySelector("[data-role=act-box]"), text, "ok");
+          else show(msg, text + (wasApproved ? " Because it changed, the email is back in Waiting for approval." : ""), "ok");
+          return;
+        }
+        if (action === "to-pick" || action === "add-contact") {
+          let email, name = null;
+          if (action === "add-contact") {
+            email = el.querySelector("[data-role=nc-email]").value.trim();
+            name = el.querySelector("[data-role=nc-name]").value.trim() || null;
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setBusy(button, false); return show(box, "Enter a full email address, like name@company.com."); }
+            const known = (contactsByLead[d.lead_id] || []).some(c => c.email.toLowerCase() === email.toLowerCase()) || ((d.leads || {}).contact_email || "").toLowerCase() === email.toLowerCase();
+            if (!known) {
+              const { error } = await sb.from("lead_contacts").insert({ society_id: society.id, lead_id: d.lead_id, name, email, source: "manual" });
+              if (error) throw error;
+            }
+          } else {
+            const sel = el.querySelector("[data-role=to-pick]");
+            email = sel.value;
+            const p = sel.selectedOptions[0];
+            name = p ? (p.textContent.split(" · ")[0] !== email ? p.textContent.split(" · ")[0].replace(" (main contact)", "") : null) : null;
+          }
+          const fields = { to_email: email, to_name: name };
+          if (changed) Object.assign(fields, { subject: subject, body });
+          await update(fields);
+          await load();
+          const r = drafts.find(x => x.id === id);
+          const nb = r && $("d-" + id) && $("d-" + id).querySelector("[data-role=act-box]");
+          const note = `It will go to ${email}.` + (d.status === "approved" ? " Because the person changed, it's back in Waiting for approval." : "");
+          if (nb && r && tabOf(r) === tab) show(nb, note, "ok"); else show(msg, note, "ok");
+          return;
+        }
+        if (action === "save-extra") {
+          const raw = el.querySelector("[data-role=extra-to]").value;
+          const list = [...new Set(raw.split(/[,;\s]+/).map(x => x.trim().toLowerCase()).filter(Boolean))];
+          const bad = list.filter(x => !/^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/.test(x));
+          if (bad.length) { setBusy(button, false); return show(box, `These don't look like email addresses: ${bad.join(", ")}`); }
+          if (list.length > 5) { setBusy(button, false); return show(box, "Up to 5 extra addresses per email. Copy the draft for more people."); }
+          const fields = { extra_to: list.length ? list : null };
+          if (changed) Object.assign(fields, { subject, body });
+          await update(fields);
+          await load();
+          const nb = $("d-" + id) && $("d-" + id).querySelector("[data-role=act-box]");
+          const note = (list.length ? `It will also go to ${list.join(", ")}.` : "Extra addresses removed.") + (d.status === "approved" ? " Because the people changed, it's back in Waiting for approval." : "");
+          if (nb && tabOf(drafts.find(x => x.id === id)) === tab) show(nb, note, "ok"); else show(msg, note, "ok");
+          return;
+        }
+        if (action === "copy-draft") {
+          const { data: copy, error } = await sb.from("drafts").insert({ society_id: society.id, lead_id: d.lead_id, subject: subject || d.subject, body,
+            channel: d.channel || "email", language: d.language || null, ask: d.ask || null, status: "pending" }).select("id").single();
+          if (error) throw error;
+          await load(); tab = "pending"; render();
+          const c = $("d-" + copy.id);
+          if (c) { sdFocusItem(c, { block: "start" }); show(c.querySelector("[data-role=act-box]"), "Copy made. Choose who it goes to under Send to, then approve it.", "ok"); }
+          return;
+        }
         if (action === "save") {
           const r = await update({ subject: wa ? null : subject, body });
           show(box, r.status === "pending" && d.status === "approved" ? "Saved. Because it changed, it's back in Waiting for approval." : "Saved.", "ok");
@@ -333,15 +487,17 @@
           if (changed) { setBusy(button, false); return show(box, "You've changed this email. Save it first; it will need approval again."); }
           const to = approvedTo(d);
           if (!to) { setBusy(button, false); return show(box, "There's no approved address for this email. Approve it again (or add an address on the Leads page first)."); }
-          if (!(await sdConfirm({ title: "Send this email?", message: testModeOn()
-                ? `Test mode is on: it goes ONLY to the test inbox set by the owner, marked "would go to ${to}". No company or society receives it.`
-                : `It goes from the shared desk Gmail to ${to}, the address that was approved.`, confirmLabel: "Send email" }))) { setBusy(button, false); return; }
+          const att = attachedOf(d);
+          const attLine = att ? ` ${fileName(att)} is attached.` : "";
+          if (!(await sdConfirm({ title: "Send this email?", message: (testModeOn()
+                ? `Test mode is on: it goes ONLY to the test inbox set by the owner, marked "would go to ${[to].concat(extraOf(d)).join(", ")}". No company or society receives it.`
+                : `It goes from the shared desk Gmail to ${[to].concat(extraOf(d)).join(", ")}, the addresses that were approved${society.contact_email ? ", with a copy to " + society.contact_email : ""}.`) + attLine, confirmLabel: "Send email" }))) { setBusy(button, false); return; }
           const out = await callWorkflow("send_email", { draft_id: id }, society, { timeoutMs: 150000 });
           // n8n marks the draft sent and the lead contacted.
           await load(); tab = "sent"; render();
           show(msg, out.test_mode
             ? `Test mode: sent to ${out.sent_to} instead of ${out.would_go_to}. It's on the Mail record page.`
-            : `Sent to ${out.sent_to}${out.cc ? ", with a copy to " + out.cc : ""}. Replies will appear on the Mail record page.`, "ok");
+            : `Sent to ${out.would_go_to || out.sent_to}${out.cc ? ", with a copy to " + out.cc : ""}. Replies will appear on the Mail record page.`, "ok");
           return;
         }
         await load();
@@ -359,7 +515,7 @@
       } catch (err) {
         setBusy(button, false);
         // Approve, reject, reopen, save and mark-as-sent only change a status, so they are safe to repeat.
-        if (["approve", "reject", "reopen", "save", "mark", "refresh", "reapprove"].includes(action)) showRetry(box, friendlyError(err), () => act(id, action, button));
+        if (["approve", "reject", "reopen", "save", "mark", "refresh", "reapprove", "to-pick", "add-contact", "save-extra", "pdf-pick"].includes(action)) showRetry(box, friendlyError(err), () => act(id, action, button));
         else if (action === "send") sendFailed(d, box, err, button);
         else show(box, friendlyError(err));
       }
@@ -405,6 +561,17 @@
     }
 
     $("tabs-status").addEventListener("click", e => { if (e.target.dataset.tab) { tab = e.target.dataset.tab; render(); } });
+    $("list").addEventListener("change", e => {
+      const pdf = e.target.closest("[data-role=pdf-pick]");
+      if (pdf) { const art = pdf.closest("article"); return sdOnce("draft:" + art.dataset.id, () => act(art.dataset.id, "pdf-pick", null)); }
+      const sel = e.target.closest("[data-role=to-pick]");
+      if (!sel) return;
+      const art = sel.closest("article");
+      const form = art.querySelector("[data-role=new-contact]");
+      if (sel.value === "__new") { form.hidden = false; form.querySelector("[data-role=nc-email]").focus(); return; }
+      form.hidden = true;
+      if (sel.value) sdOnce("draft:" + art.dataset.id, () => act(art.dataset.id, "to-pick", null));
+    });
     $("list").addEventListener("click", e => {
       const b = e.target.closest("[data-act]");
       if (!b) return;
@@ -421,6 +588,7 @@
       $("intro").textContent = canApprove(society)
         ? "Read each draft, edit anything, then approve or reject it. Nothing leaves without approval."
         : "Drafts wait here for the president or an approver. You can still edit them.";
+      if (!society.contact_email) $("intro").textContent += " Add your society's own email under Society profile, and every email the desk sends will copy it.";
       await load();
       // approvals.html#d-<id>: after the drafts have loaded, open the right tab and outline that draft.
       const want = location.hash.match(/^#d-([\w-]+)$/);

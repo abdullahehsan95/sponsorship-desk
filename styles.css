@@ -1044,6 +1044,25 @@ select option, select optgroup { background-color: var(--card); color: var(--ink
   .landing .top .xs-hide { display: none; }
 }
 
+/* =====================================================================
+   15 Dec polish (Hallmark, polish depth): layout, content and wiring kept.
+   Drops the "pitch deck" tells: slide numbers and counters, mono tracked
+   uppercase labels, the dot grid and the blurred orb. Labels are now plain
+   sentence case in the body face.
+   ===================================================================== */
+[data-tag]::before, .card[data-tag]::after, .stat::before, .numbers > div::before,
+.preview::before, .cover-visual::before, .frame-foot, .rail > .card .slide-no { display: none; content: none; }
+.card[data-tag] > h2:first-of-type, .card[data-tag] > h3:first-of-type, .card[data-tag] > .section-title:first-of-type { margin-top: 0; }
+.stats > .stat { padding: 20px 20px 18px; }
+.table th, .preview .label, .society-pill b, .eyebrow b, .price-note, .plan .tag,
+.section-head .kicker, .cta-band .kicker {
+  font-family: var(--font-body); font-size: .78rem; font-weight: 600; line-height: 1.4;
+  letter-spacing: 0; text-transform: none;
+}
+.table th { color: var(--muted); }
+.eyebrow b { font-size: .74rem; padding: 1px 8px; }
+.steps li::before { content: counter(step); font-family: var(--font-body); letter-spacing: 0; }
+.trust span::before { content: "✓"; font-weight: 700; }
 /* 16 Dec: landing and tour scroll/layout fixes.
    Section links (#pricing, tour menu): html already keeps 130px clear under the header via scroll-padding-top,
    so the app's extra :target margin would land the section ~300px down the screen. */

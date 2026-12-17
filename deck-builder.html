@@ -202,11 +202,26 @@
     .db-photo input[type="file"] { padding: 6px; font-size: .85rem; }
     .db-photo .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 26px; }
 
+    /* 15 Dec polish: no mono, letter-spaced, uppercase labels on slides; sentence case in the body font instead. */
+    .s-kicker { font: 600 1.35cqw/1.2 var(--font-body); letter-spacing: 0; text-transform: none; }
+    .s-kicker::before { width: 2.2cqw; }
+    .s-panel-label { font: 600 1.25cqw/1.2 var(--font-body); letter-spacing: 0; text-transform: none; }
+    .s-est, .s-ai { font: 600 1.05cqw/1.3 var(--font-body); letter-spacing: 0; text-transform: none; }
+    .s-foot-bar { font: 500 1.1cqw/1.2 var(--font-body); letter-spacing: 0; }
+    .s-step::before { font: 700 1.5cqw/1 var(--font-body); letter-spacing: 0; content: counter(step); }
+    .s-photo figcaption { font: 600 1.1cqw/1.3 var(--font-body); letter-spacing: 0; text-transform: none; }
+    .ai-badge, .db-insights dt { font-family: var(--font-body); letter-spacing: 0; text-transform: none; }
+    .ai-badge { font-size: .74rem; }
+    .db-insights dt { font-size: .82rem; color: var(--muted); }
+    /* While the PDF is made: no AI tag, no dotted "unchecked" underline, no edit rings. */
+    .db-exporting .s-ai-tag { display: none !important; }
+    .db-exporting .slide .s-unchecked { text-decoration: none; }
+    .db-exporting .slide [contenteditable] { box-shadow: none !important; }
     @page { size: A4 landscape; margin: 0; }
     @media print {
       html, body { background: #fff !important; }
       body::before, body::after { display: none !important; }
-      #shell, .db-head, .db-actions, .db-note, .db-slidebar, #msg, #loading, .notice { display: none !important; }
+      #shell, .db-head, .db-actions, .db-note, #pdf-msg, .db-slidebar, #msg, #loading, .notice { display: none !important; }
       main.wrap { max-width: none !important; padding: 0 !important; margin: 0 !important; }
       .db-slides { display: block; margin: 0; }
       .db-slide { break-after: page; page-break-after: always; break-inside: avoid; }
@@ -254,12 +269,14 @@
         <span class="grow"></span>
         <button type="button" class="db-gaps" id="gaps" hidden title="Jump to the next highlighted gap"></button>
         <button class="btn small ghost" id="copy" type="button">Copy Deck Text</button>
-        <button class="btn small" id="print" type="button">Print / Save as PDF</button>
+        <button class="btn small ghost" id="print" type="button">Print</button>
+        <button class="btn small" id="save-pdf" type="button">Save PDF to files</button>
       </div>
-      <p class="db-note">Highlighted lines are gaps for you to fill in: we never make up facts about your society. Edits stay in this browser only, per event and company. <button class="linklike db-more" id="reset-all" type="button">Reset all edits</button></p>
+      <div id="pdf-msg" class="notice" hidden></div>
+      <p class="db-note">Highlighted lines are gaps for you to fill in: we never make up facts about your society. Edits are kept in this browser, per event and company. "Save PDF to files" keeps a copy every member can open and email. <button class="linklike db-more" id="reset-all" type="button">Reset all edits</button></p>
 
       <details class="db-photos" id="photos">
-        <summary>Logo and event photos <span class="hint">(optional · shrunk in this browser, never uploaded)</span></summary>
+        <summary>Logo and event photos <span class="hint">(optional · saved to your society's files, so every member sees them)</span></summary>
         <div class="db-photo-grid">
           <div class="db-photo" data-slot="logo"><b>Society logo · Slide 1</b><div class="thumb" id="thumb-logo">No logo</div><input type="file" id="img-logo" accept="image/*" aria-label="Society logo"><div class="row"><span class="hint" id="size-logo"></span><button class="linklike" type="button" data-remove="logo" hidden>Remove</button></div></div>
           <div class="db-photo" data-slot="photo1"><b>Past event photo · Slide 2</b><div class="thumb" id="thumb-photo1">No photo</div><input type="file" id="img-photo1" accept="image/*" aria-label="Past event photo"><div class="row"><span class="hint" id="size-photo1"></span><button class="linklike" type="button" data-remove="photo1" hidden>Remove</button></div></div>
@@ -383,10 +400,10 @@
       if (!ev) {
         $("slides").innerHTML = '<p class="empty">Add an event on the Desk page first. The deck is built around one event.</p>';
         $("gaps").hidden = true;
-        ["copy", "print"].forEach(id => $(id).disabled = true);
+        ["copy", "print", "save-pdf"].forEach(id => $(id).disabled = true);
         return;
       }
-      ["copy", "print"].forEach(id => $(id).disabled = false);
+      ["copy", "print", "save-pdf"].forEach(id => $(id).disabled = false);
       loadEdits();
       slides = D.buildDeck({ society, profile, about: aboutLocal, event: ev, lead: currentLead(), packages, tailor });
       $("slides").innerHTML = slides.map(slideHtml).join("");
@@ -425,11 +442,7 @@
 
     $("copy").addEventListener("click", () => copyText(D.deckText(slides, edits), $("copy")));
     $("print").addEventListener("click", async () => {
-      const open = D.openGaps(slides, edits).length;
-      if (open && !(await sdConfirm({ title: `${open} gap${open > 1 ? "s are" : " is"} still empty`, message: "Highlighted lines print as they are. Fill them in first, or print anyway to check the layout.", confirmLabel: "Print anyway" }))) return;
-      const ai = D.aiLines(slides, edits);
-      if (ai.length && !(await sdConfirm({ title: `${ai.length} AI-suggested line${ai.length > 1 ? "s" : ""} not checked yet`, message: `Slides ${[...new Set(ai.map(x => x.slide.n))].join(", ")} have lines from company research that you haven't edited. They are suggestions, not checked facts. Read them before you send the deck.`, confirmLabel: "Print anyway" }))) return;
-      document.activeElement && document.activeElement.blur && document.activeElement.blur();
+      if (!(await checkBeforeExport("print"))) return;
       window.print();
     });
 
@@ -454,13 +467,54 @@
     $("deck-theme").addEventListener("click", e => { const b = e.target.closest("[data-deck-theme]"); if (b) setDeckTheme(b.dataset.deckTheme); });
     setDeckTheme((() => { try { return localStorage.getItem(THEME_KEY); } catch (e) { return null; } })() || "classic-navy");
 
-    // ---------- Logo and photos: canvas-compressed in the browser, kept in this browser only ----------
+    // ---------- Logo and photos ----------
+    // Shrunk in the browser, then saved to the society's private files (<society>/deck-assets/<slot>-<time>.<ext>) so
+    // every member and every browser gets the same images. Storage is insert-only for members, so the newest file per
+    // slot wins, and "Remove" saves an empty "<slot>-<time>.none" marker. This browser keeps a copy for speed and
+    // for when the files can't be reached.
     const imgKey = slot => `sd-deck-img:${society.id}:${slot}`;
+    const ASSET_DIR = () => `${society.id}/deck-assets`;
     function paintSlot(slot) {
       const img = images[slot];
       $("thumb-" + slot).innerHTML = img ? `<img src="${img.dataUrl}" alt="">` : (slot === "logo" ? "No logo" : "No photo");
-      $("size-" + slot).textContent = img ? `${img.width}×${img.height} · ${Math.max(1, Math.round(img.bytes / 1024))} KB` : "";
+      $("size-" + slot).textContent = img ? `${img.width}×${img.height} · ${Math.max(1, Math.round(img.bytes / 1024))} KB${img.src ? " · saved" : " · this browser only"}` : "";
       document.querySelector(`[data-remove="${slot}"]`).hidden = !img;
+    }
+    const keepLocal = slot => {
+      try { if (images[slot]) localStorage.setItem(imgKey(slot), JSON.stringify(images[slot])); else localStorage.removeItem(imgKey(slot)); return true; }
+      catch (err) { return false; }
+    };
+    const blobToDataUrl = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
+    const imageSize = url => new Promise(res => { const i = new Image(); i.onload = () => res({ width: i.naturalWidth, height: i.naturalHeight }); i.onerror = () => res({ width: 0, height: 0 }); i.src = url; });
+    async function syncImagesFromFiles() {
+      try {
+        const { data, error } = await sb.storage.from("society-files").list(ASSET_DIR(), { limit: 200, sortBy: { column: "name", order: "desc" } });
+        if (error || !Array.isArray(data)) return;
+        let changed = false;
+        for (const slot of Object.keys(images)) {
+          const latest = data.map(f => f.name).filter(n => n.startsWith(slot + "-")).sort().reverse()[0];
+          if (!latest) continue;                                   // nothing saved yet: keep this browser's copy
+          const path = `${ASSET_DIR()}/${latest}`;
+          if (/\.none$/.test(latest)) { if (images[slot]) { images[slot] = null; keepLocal(slot); changed = true; } paintSlot(slot); continue; }
+          if (images[slot] && images[slot].src === path) continue; // already have it
+          const dl = await sb.storage.from("society-files").download(path);
+          if (dl.error || !dl.data) continue;
+          const dataUrl = await blobToDataUrl(dl.data);
+          const { width, height } = await imageSize(dataUrl);
+          images[slot] = { dataUrl, width, height, bytes: dl.data.size || 0, src: path };
+          keepLocal(slot); paintSlot(slot); changed = true;
+        }
+        if (changed) { if (Object.values(images).some(Boolean)) $("photos").open = true; render(); }
+      } catch (e) { /* files unreachable: this browser's copies stay */ }
+    }
+    async function saveSlotToFiles(slot) {
+      const img = images[slot];
+      const ext = !img ? "none" : /^data:image\/png/.test(img.dataUrl) ? "png" : /^data:image\/webp/.test(img.dataUrl) ? "webp" : "jpg";
+      const body = img ? await (await fetch(img.dataUrl)).blob() : new Blob([""], { type: "text/plain" });
+      const path = `${ASSET_DIR()}/${slot}-${Date.now()}.${ext}`;
+      const { error } = await sb.storage.from("society-files").upload(path, body, { contentType: img ? body.type : "text/plain", upsert: false });
+      if (error) throw error;
+      return path;
     }
     function loadImages() {
       Object.keys(images).forEach(slot => {
@@ -468,6 +522,7 @@
         paintSlot(slot);
       });
       if (Object.values(images).some(Boolean)) $("photos").open = true;
+      syncImagesFromFiles();
     }
     Object.keys(images).forEach(slot => {
       $("img-" + slot).addEventListener("change", async e => {
@@ -476,17 +531,106 @@
         try {
           images[slot] = await D.compressImage(file, { max: 1200, quality: 0.82, keepAlpha: slot === "logo" });
         } catch (err) { return sdToast("That file couldn't be read as an image. Try a JPG or PNG.", "error"); }
-        try { localStorage.setItem(imgKey(slot), JSON.stringify(images[slot])); }
-        catch (err) { sdToast("Added for this visit. The browser is out of space to keep it after you leave.", "warn"); }
         paintSlot(slot); render();
+        try { images[slot].src = await saveSlotToFiles(slot); paintSlot(slot); sdToast("Saved to your society's files. Every member will see it on their deck."); }
+        catch (err) { sdToast("Added in this browser, but it couldn't be saved to your society's files. Try again later.", "warn"); }
+        if (!keepLocal(slot) && !images[slot].src) sdToast("Added for this visit only. The browser is out of space and the files couldn't be reached.", "warn");
       });
     });
-    $("photos").addEventListener("click", e => {
+    $("photos").addEventListener("click", async e => {
       const slot = e.target.dataset && e.target.dataset.remove; if (!slot) return;
-      images[slot] = null;
-      try { localStorage.removeItem(imgKey(slot)); } catch (err) {}
+      const had = images[slot] && images[slot].src;
+      images[slot] = null; keepLocal(slot);
       paintSlot(slot); render();
+      if (had) {
+        try { await saveSlotToFiles(slot); } catch (err) { sdToast("Removed here, but other members may still see it until your files can be reached.", "warn"); }
+      }
     });
+
+    // ---------- Save the deck as a PDF in the society's files ----------
+    // Each slide is drawn at a fixed 1280×720 size, so the PDF looks the same on any screen. The two libraries load
+    // only when someone presses the button. The PDF goes to <society>/deck-<company>-<time>.pdf with an uploaded_files
+    // row (kind 'deck'), which is what "Add deck link" on Drafts picks up. It is not sent to the deck reader.
+    const loadScript = src => new Promise((res, rej) => {
+      if (document.querySelector(`script[src="${src}"]`)) return res();
+      const sc = document.createElement("script"); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error("script_load")); document.head.appendChild(sc);
+    });
+    // html2canvas 1.4 can't read color-mix() results (Chrome reports them as color(srgb ...)), so the clone gets
+    // plain rgba() values written inline before it is drawn.
+    const COLOR_PROPS = ["color", "background-color", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color", "box-shadow", "text-decoration-color", "background-image", "outline-color"];
+    const toRgba = v => v.replace(/color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.e-]+))?\)/g,
+      (m, r, g, b, a) => `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${a === undefined ? 1 : +a})`);
+    function fixColors(doc, root) {
+      const win = doc.defaultView;
+      [root, ...root.querySelectorAll("*")].forEach(el => {
+        const cs = win.getComputedStyle(el);
+        COLOR_PROPS.forEach(prop => { const v = cs.getPropertyValue(prop); if (v && v.includes("color(")) el.style.setProperty(prop, toRgba(v), "important"); });
+        ["::before", "::after"].forEach(pseudo => {
+          const ps = win.getComputedStyle(el, pseudo);
+          if (ps.content === "none" || ps.content === "normal") return;
+          const fix = COLOR_PROPS.filter(prop => (ps.getPropertyValue(prop) || "").includes("color("));
+          if (!fix.length) return;
+          if (!el.id) el.id = "x" + Math.random().toString(36).slice(2, 9);
+          const st = doc.createElement("style");
+          st.textContent = `#${el.id}${pseudo}{${fix.map(prop => `${prop}:${toRgba(ps.getPropertyValue(prop))} !important`).join(";")}}`;
+          doc.head.appendChild(st);
+        });
+      });
+    }
+    async function deckPdfBlob(onStep) {
+      await loadScript("html2canvas.min.js"); await loadScript("jspdf.umd.min.js");
+      const els = [...document.querySelectorAll("#slides .slide")];
+      const pdf = new window.jspdf.jsPDF({ orientation: "landscape", unit: "pt", format: [960, 540], compress: true });
+      document.body.classList.add("db-exporting");
+      try {
+        for (let i = 0; i < els.length; i++) {
+          onStep && onStep(i + 1, els.length);
+          const canvas = await window.html2canvas(els[i], {
+            scale: 1.5, useCORS: true, logging: false, backgroundColor: null,
+            onclone: doc => {
+              doc.body.classList.add("db-exporting");
+              const c = doc.querySelectorAll("#slides .slide")[i];
+              if (c) fixColors(doc, c);
+              if (c) { c.style.width = "1280px"; c.style.height = "720px"; c.style.borderRadius = "0"; c.style.border = "0"; c.style.boxShadow = "none"; }
+            },
+            width: 1280, height: 720, windowWidth: 1400,
+          });
+          if (i) pdf.addPage([960, 540], "landscape");
+          pdf.addImage(canvas.toDataURL("image/jpeg", 0.9), "JPEG", 0, 0, 960, 540);
+        }
+      } finally { document.body.classList.remove("db-exporting"); }
+      return pdf.output("blob");
+    }
+    async function checkBeforeExport(verb) {
+      const open = D.openGaps(slides, edits).length;
+      if (open && !(await sdConfirm({ title: `${open} gap${open > 1 ? "s are" : " is"} still empty`, message: `Highlighted lines ${verb} as they are. Fill them in first, or carry on to check the layout.`, confirmLabel: "Carry on" }))) return false;
+      const ai = D.aiLines(slides, edits);
+      if (ai.length && !(await sdConfirm({ title: `${ai.length} AI-suggested line${ai.length > 1 ? "s" : ""} not checked yet`, message: `Slides ${[...new Set(ai.map(x => x.slide.n))].join(", ")} have lines from company research that you haven't edited. They are suggestions, not checked facts. Read them before you send the deck.`, confirmLabel: "Carry on" }))) return false;
+      document.activeElement && document.activeElement.blur && document.activeElement.blur();
+      return true;
+    }
+    async function savePdf() {
+      if (!(await checkBeforeExport("are saved"))) return;
+      const btn = $("save-pdf"), ev = currentEvent(), lead = currentLead();
+      const who = tailor ? tailor.company : lead ? lead.company : "General";
+      const fileName = `Sponsorship deck - ${who}${ev ? " - " + ev.name : ""}.pdf`.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ");
+      show($("pdf-msg"), "");
+      setBusy(btn, true, "Making PDF…");
+      try {
+        const blob = await deckPdfBlob((n, of) => { btn.textContent = `Slide ${n} of ${of}…`; });
+        btn.textContent = "Saving…";
+        const path = `${society.id}/deck-${D.slug(who) || "general"}-${Date.now()}.pdf`;
+        const up = await sb.storage.from("society-files").upload(path, blob, { contentType: "application/pdf", upsert: false });
+        if (up.error) throw up.error;
+        const { error } = await sb.from("uploaded_files").insert({ society_id: society.id, storage_path: path, file_name: fileName, kind: "deck" });
+        if (error) throw error;
+        const kb = Math.max(1, Math.round(blob.size / 1024));
+        show($("pdf-msg"), `Saved "${fileName}" (${kb} KB) to your society's files. To email it, open Approvals and choose it under "Attach a PDF" on that company's email: it is sent as an attachment once the email is approved. You can also download it from the Deck page.`, "ok");
+      } catch (e) {
+        showRetry($("pdf-msg"), e && e.message === "script_load" ? "The PDF maker couldn't load. Check your connection, or use Print / Save as PDF." : friendlyError(e), () => sdOnce("save-pdf", savePdf));
+      } finally { setBusy(btn, false); }
+    }
+    $("save-pdf").addEventListener("click", () => sdOnce("save-pdf", savePdf));
 
     // ---------- Company research and tailoring (optional) ----------
     const tailorKey = () => `sd-deck-tailor:${society.id}`;
