@@ -4,6 +4,8 @@
 const IMPORT_FIELDS = {
   company: "Company",
   contact_name: "Contact name",
+  first_name: "First name",
+  last_name: "Last name",
   designation: "Designation",
   phone: "Phone",
   email: "Email",
@@ -22,10 +24,16 @@ function guessFieldFromHeader(header) {
   const h = String(header || "").toLowerCase().replace(/[^a-z0-9#@ ]+/g, " ").replace(/\s+/g, " ").trim();
   if (!h) return null;
   if (/^(sr|s ?no|no|#|serial|sr ?#|sl)$/.test(h) || /^(sr|serial) ?(no|number|#)?$/.test(h)) return "ignore";
+  // 18 Dec: lead-database exports (Apollo, LinkedIn, HubSpot) carry dozens of bookkeeping columns. These are never a
+  // lead's details: the owner is the person who exported it, ids and statuses are the tool's own.
+  if (/owner|id|ids?$|source|verified|confidence|catch ?all|email status|seniority|department|keyword|technolog|linkedin|twitter|facebook|url|employees|revenue|funding|address|street|city|state|country|postal|zip|last (contacted|activity)|created|updated|lists?$|sequence|^company name for emails$/.test(h)) return "ignore";
+  if (/^first ?name$|^given name$/.test(h)) return "first_name";
+  if (/^last ?name$|^surname$|^family name$/.test(h)) return "last_name";
   if (/e ?mail|@/.test(h)) return "email";
   if (/phone|mobile|cell|whats ?app|contact ?(no|number|#)|^ph\b|^tel|number/.test(h)) return "phone";
   if (/desig|title|role|position|post\b/.test(h)) return "designation";
   if (/note|remark|comment|status|history|follow/.test(h)) return "notes";
+  if (/^industry$|^sector$|^category$|^website$|^web ?site$|^domain$/.test(h)) return "notes";
   if (/company|org|brand|sponsor|firm|business|organi[sz]ation|^name of (the )?(company|org)/.test(h)) return "company";
   if (/contact|poc|person|focal|spoc|^name$|full name|representative|rep\b/.test(h)) return "contact_name";
   return null;
@@ -65,7 +73,8 @@ function guessMapping(headers, sampleRows) {
   const mapping = headers.map((h, i) => {
     let f = guessFieldFromHeader(h);
     if (!f || (used.has(f) && !["notes", "ignore", "phone"].includes(f))) f = guessFieldFromValues(sampleRows.map(r => r[i]));
-    if (!f || (used.has(f) && !["notes", "ignore", "phone"].includes(f))) f = "notes";
+    // A wide export (more than 10 columns) keeps only what it recognises; a small hand-made sheet keeps the rest as notes.
+    if (!f || (used.has(f) && !["notes", "ignore", "phone"].includes(f))) f = headers.length > 10 ? "ignore" : "notes";
     used.add(f);
     return f;
   });
@@ -97,7 +106,7 @@ function normalisePhone(p) {
 function splitPhones(cells) {
   const phones = [], warnings = [];
   for (const cell of cells) {
-    const text = String(cell ?? "").trim();
+    const text = String(cell ?? "").trim().replace(/^'+/, "");
     if (!text) continue;
     if (/^\d(\.\d+)?e\+\d+$/i.test(text)) { warnings.push("Excel turned a phone number into " + text + "; check the number"); continue; }
     for (let part of text.split(/\s*(?:[\/,;|\n]|\bor\b|\band\b)\s*/i)) {
@@ -148,6 +157,10 @@ function buildLeadRows(rows, mapping, existing = []) {
     seen.add(key);
     let email = get("email").replace(/^mailto:/i, "").split(/[;,]/)[0].trim() || "";
     const notes = mapping.map((f, i) => f === "notes" && cellText(r[i]) ? String(r[i]).trim() : null).filter(Boolean);
+    // A contact name made of separate first and last name columns; never an email address.
+    let contactName = get("contact_name");
+    if (!contactName || EMAIL_RE.test(contactName)) contactName = [get("first_name"), get("last_name")].filter(Boolean).join(" ");
+    if (EMAIL_RE.test(contactName)) contactName = "";
     if (email && !EMAIL_RE.test(email)) { notes.push("Email in sheet looked wrong: " + email); email = ""; skipped.badEmail++; }
     const { phones, warnings } = splitPhones(mapping.map((f, i) => f === "phone" ? cellText(r[i]) : null));
     if (phones.length > 1) notes.push("Other numbers: " + phones.slice(1).join(", "));
@@ -155,12 +168,12 @@ function buildLeadRows(rows, mapping, existing = []) {
     if (warnings.length) skipped.badPhone = (skipped.badPhone || 0) + 1;
     out.push({
       company: company.slice(0, 160),
-      contact_name: get("contact_name").replace(/^(mr|ms|mrs|dr)\.?\s+/i, "").slice(0, 120) || null,
+      contact_name: contactName.replace(/^(mr|ms|mrs|dr)\.?\s+/i, "").slice(0, 120) || null,
       // A designation that only repeats the contact name is dropped (it would show as "John Doe (John Doe)").
-      contact_designation: get("designation").toLowerCase() === get("contact_name").toLowerCase() ? null : get("designation").slice(0, 120) || null,
+      contact_designation: get("designation").toLowerCase() === contactName.toLowerCase() ? null : get("designation").slice(0, 120) || null,
       contact_phone: phones[0] || null,
       contact_email: email || null,
-      notes: notes.join(" · ").slice(0, 1000) || null,
+      notes: notes.join("; ").slice(0, 500) || null,
     });
   }
   return { rows: out, skipped };
