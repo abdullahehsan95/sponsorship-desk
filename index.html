@@ -9,7 +9,7 @@
   <script src="theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&amp;family=Atkinson+Hyperlegible+Mono:wght@400;500&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="landing">
@@ -28,8 +28,7 @@
       <div class="deck-frame cover-frame">
         <div class="cover">
           <div class="cover-copy">
-            <span class="eyebrow"><b>New</b> WhatsApp drafts in English, Roman Urdu or both</span>
-          <h1>Sponsor outreach for societies, <span class="grad-text">without the messy spreadsheet.</span></h1>
+          <h1>Sponsor outreach, without the messy spreadsheet.</h1>
           <p class="lead">
             AI drafts your sponsor emails and WhatsApp messages in your society's voice. Your president
             approves each one, and every reply lands on one shared record.
@@ -49,18 +48,18 @@
             <!-- Illustration with sample data, not a real society -->
           <div class="preview reveal" aria-label="Illustration of the desk with sample data">
             <div class="preview-inner">
-              <div class="preview-bar"><i></i><i></i><i></i><small>Your desk · sample data</small></div>
+              <div class="preview-bar"><small>Your desk, with sample data</small></div>
               <div class="preview-body">
                 <div>
                   <div class="label">Leads</div>
-                  <div class="item"><div class="item-head"><b>Telecom sponsor (sample)</b><span class="pill interested">interested</span></div><div class="meta">Replied by email · asked for Rs 6 lac package</div></div>
-                  <div class="item"><div class="item-head"><b>Food brand (sample)</b><span class="pill wants_call">wants call</span></div><div class="meta">WhatsApp · call Thursday 4 pm</div></div>
+                  <div class="item"><div class="item-head"><b>Telecom sponsor (sample)</b><span class="pill interested">interested</span></div><div class="meta">Replied by email, asked for the Rs 6 lac package</div></div>
+                  <div class="item"><div class="item-head"><b>Food brand (sample)</b><span class="pill wants_call">wants call</span></div><div class="meta">WhatsApp, call on Thursday at 4 pm</div></div>
                   <div class="item"><div class="item-head"><b>Bank (sample)</b><span class="pill pending">pending</span></div><div class="meta">Draft waiting for the president</div></div>
                 </div>
                 <div>
-                  <div class="label">Draft for approval · WhatsApp · Roman Urdu + English</div>
+                  <div class="label">WhatsApp draft for approval, Roman Urdu and English</div>
                   <div class="item">
-                    <div class="typing" id="typing" data-text="Assalam o Alaikum Sara, main Dramaline LUMS ki taraf se message kar raha hoon. Hamara annual festival 3 din ka hai aur aap ke brand ke liye Title Sponsor package perfect rahega. Kya hum is hafte 10 minute baat kar sakte hain?"></div>
+                    <div class="typing" id="typing" data-text="Assalam o Alaikum Sara, main Dramaline LUMS ki taraf se message kar raha hoon. Hamara annual festival 3 din ka hai aur aap ke brand ke liye Title Sponsor package perfect rahega. Kya hum is hafte 10 minute baat kar sakte hain?">Assalam o Alaikum Sara, main Dramaline LUMS ki taraf se message kar raha hoon. Hamara annual festival 3 din ka hai aur aap ke brand ke liye Title Sponsor package perfect rahega. Kya hum is hafte 10 minute baat kar sakte hain?</div>
                     <div class="btn-row"><span class="btn small">Approve</span><span class="btn ghost small">Edit</span></div>
                   </div>
                 </div>
@@ -84,7 +83,7 @@
 
     <section class="block" id="features">
       <div class="section-head reveal">
-        <h2>Everything your sponsorship team juggles, <em>on one desk</em></h2>
+        <h2>Everything your sponsorship team juggles, on one desk</h2>
         <p>Built for LUMS societies and event teams that chase sponsors over email and WhatsApp.</p>
       </div>
       <div class="rail-wrap">
@@ -195,7 +194,7 @@
 
     <section class="cta-band reveal">
       <div class="close-in">
-        <h2>Get your sponsorship team <em>on one desk</em></h2>
+        <h2>Get your sponsorship team on one desk</h2>
         <div>
           <p>Set up your society in a few minutes. Free for a team of 2.</p>
           <div class="cta" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
@@ -239,20 +238,6 @@
       rail.addEventListener("scroll", ends, { passive: true }); addEventListener("resize", ends); ends();
     })();
 
-    // Type out the sample draft once it scrolls into view.
-    (function () {
-      const el = document.getElementById("typing");
-      const text = el.dataset.text;
-      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduce || !("IntersectionObserver" in window)) { el.textContent = text; return; }
-      const io = new IntersectionObserver(es => {
-        if (!es[0].isIntersecting) return;
-        io.disconnect();
-        let i = 0;
-        (function tick() { el.textContent = text.slice(0, ++i); if (i < text.length) setTimeout(tick, 16 + Math.random() * 22); })();
-      }, { threshold: .3 });
-      io.observe(el);
-    })();
   </script>
 </body>
 </html>

@@ -8,7 +8,7 @@
   <script src="theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&amp;family=Atkinson+Hyperlegible+Mono:wght@400;500&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -46,8 +46,9 @@
                 <label for="kind">What is it?</label>
                 <select id="kind"></select>
               </div>
+              <p class="notice warn" id="size-note"><strong>Upload decks of 10 MB or less.</strong> Bigger files won't upload, and sponsors' inboxes often reject large attachments. To shrink a deck, export it as a PDF with "Minimum size".</p>
               <input id="file" type="file" multiple accept=".pdf,.docx,.pptx,.txt" aria-label="Choose files">
-              <p class="meta" style="margin:8px 0 0" id="upload-limit">PDF, Word or text · up to 10 MB each · private to your society. PowerPoint is stored but can't be read by the AI yet: save it as a PDF.</p>
+              <p class="meta" style="margin:8px 0 0" id="upload-limit">PDF, Word or text, up to 10 MB each, private to your society. PowerPoint is stored but can't be read by the AI yet: save it as a PDF.</p>
             </div>
             <div id="up-msg" class="notice" hidden></div>
             <div class="stack mt" id="files"></div>
@@ -78,7 +79,8 @@
   <script src="config.js"></script>
   <script src="lib.js"></script>
   <script>
-    document.getElementById("upload-limit").textContent = `PDF, Word or text · up to ${UPLOAD_MAX_MB} MB each · private to your society. PowerPoint is stored but can't be read by the AI yet: save it as a PDF.`;
+    document.querySelector("#size-note strong").textContent = `Upload decks of ${UPLOAD_MAX_MB} MB or less.`;
+    document.getElementById("upload-limit").textContent = `PDF, Word or text, up to ${UPLOAD_MAX_MB} MB each, private to your society. PowerPoint is stored but can't be read by the AI yet: save it as a PDF.`;
     const $ = id => document.getElementById(id);
     let society, files = [], chunkCount = {};
 

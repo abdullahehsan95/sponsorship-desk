@@ -59,7 +59,7 @@
   window.addThemeToggle = addThemeToggle;
   window.setTheme = setTheme;
 
-  // Fade sections in as they scroll into view, and a soft spotlight on feature cards.
+  // Marks sections as seen (the 18 Dec styles keep them visible either way), and a soft spotlight on feature cards.
   function motion() {
     var els = document.querySelectorAll(".reveal");
     if ("IntersectionObserver" in window) {
@@ -77,25 +77,7 @@
       });
     });
 
-    // Numbers that count up when they come into view: <b data-count="3">3</b>
-    var nums = document.querySelectorAll("[data-count]");
-    var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!reduce && "IntersectionObserver" in window) {
-      var no = new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) {
-          if (!e.isIntersecting) return;
-          no.unobserve(e.target);
-          var el = e.target, end = parseFloat(el.getAttribute("data-count")), suffix = el.getAttribute("data-suffix") || "";
-          var t0 = performance.now(), dur = 1100;
-          (function step(now) {
-            var p = Math.min(1, (now - t0) / dur), v = Math.round(end * (1 - Math.pow(1 - p, 3)));
-            el.textContent = v + suffix;
-            if (p < 1) requestAnimationFrame(step);
-          })(t0);
-        });
-      }, { threshold: 0.4 });
-      nums.forEach(function (n) { no.observe(n); });
-    }
+    // 18 Dec: numbers no longer count up; they show their real value from the start.
   }
 
   document.addEventListener("DOMContentLoaded", function () { addThemeToggle(); motion(); });

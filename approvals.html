@@ -8,7 +8,7 @@
   <script src="theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&amp;family=Atkinson+Hyperlegible+Mono:wght@400;500&amp;display=swap">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600&display=swap">
 </head>
@@ -245,7 +245,7 @@
       if (d.attachment_path && !list.some(f => f.storage_path === d.attachment_path)) list.unshift({ storage_path: d.attachment_path, file_name: fileName(d.attachment_path) });
       if (!list.length) return `<div class="meta mt">No PDF to attach yet. Upload your deck on the Deck page, or save one from Make a deck.</div>`;
       return `<div class="field mt">
-          <label for="pdf-${d.id}">Attach a PDF <span class="hint">(sent as an attachment with this email)</span></label>
+          <label for="pdf-${d.id}">Attach a PDF <span class="hint">(sent as an attachment with this email; decks must be 10 MB or less)</span></label>
           <select id="pdf-${d.id}" data-role="pdf-pick">
             <option value="" ${d.attachment_path ? "" : "selected"}>No attachment</option>
             ${list.map(f => `<option value="${escapeHtml(f.storage_path)}" ${f.storage_path === d.attachment_path ? "selected" : ""}>${escapeHtml(f.file_name)}</option>`).join("")}
