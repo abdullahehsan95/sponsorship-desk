@@ -307,7 +307,8 @@
       const m = d.meta && typeof d.meta === "object" ? d.meta : null;
       if (!m) return "";
       const out = [];
-      if (m.channel_reason) out.push(`<div class="notice info">${escapeHtml(m.channel_reason)}</div>`);
+      // 18 Dec: "requested" and "email only" are codes (the user picked the channel), not a sentence, so they are not shown.
+      if (m.channel_reason && !/^[a-z_ ]+$/.test(m.channel_reason)) out.push(`<div class="notice info">${escapeHtml(m.channel_reason)}</div>`);
       if (m.phone_warning) out.push(`<div class="notice warn">${escapeHtml(m.phone_warning)}</div>`);
       const issues = m.check && Array.isArray(m.check.issues) ? m.check.issues.filter(Boolean) : [];
       if (issues.length && (d.status === "pending" || d.status === "approved"))
