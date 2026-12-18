@@ -9,7 +9,8 @@
   <script src="theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&amp;family=Atkinson+Hyperlegible+Mono:wght@400;500&amp;display=swap">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="landing">
@@ -27,13 +28,10 @@
     <section class="hero">
       <div class="deck-frame cover-frame">
         <div class="cover">
-          <div class="cover-copy" data-tag="01 · Cover">
-            <span class="eyebrow"><b>New</b> WhatsApp drafts in English, Roman Urdu or both</span>
-          <h1>Sponsor outreach for societies, <span class="grad-text">without the messy spreadsheet.</span></h1>
+          <div class="cover-copy">
+          <h1>Sponsor outreach, without the messy spreadsheet.</h1>
           <p class="lead">
-            One shared desk for your society's sponsor leads. AI drafts emails and WhatsApp messages in your
-            society's voice, your president approves each one, and every reply lands on the same record,
-            even after the committee changes.
+            AI drafts the pitch. Your president approves it. Every reply lands on one record.
           </p>
           <div class="cta">
             <a class="btn" href="signup.html">Create your society's desk</a>
@@ -50,18 +48,18 @@
             <!-- Illustration with sample data, not a real society -->
           <div class="preview reveal" aria-label="Illustration of the desk with sample data">
             <div class="preview-inner">
-              <div class="preview-bar"><i></i><i></i><i></i><small>Your desk · sample data</small></div>
+              <div class="preview-bar"><small>Your desk, with sample data</small></div>
               <div class="preview-body">
                 <div>
                   <div class="label">Leads</div>
-                  <div class="item"><div class="item-head"><b>Telecom sponsor (sample)</b><span class="pill interested">interested</span></div><div class="meta">Replied by email · asked for Rs 6 lac package</div></div>
-                  <div class="item"><div class="item-head"><b>Food brand (sample)</b><span class="pill wants_call">wants call</span></div><div class="meta">WhatsApp · call Thursday 4 pm</div></div>
+                  <div class="item"><div class="item-head"><b>Telecom sponsor (sample)</b><span class="pill interested">interested</span></div><div class="meta">Replied by email, asked for the Rs 6 lac package</div></div>
+                  <div class="item"><div class="item-head"><b>Food brand (sample)</b><span class="pill wants_call">wants call</span></div><div class="meta">WhatsApp, call on Thursday at 4 pm</div></div>
                   <div class="item"><div class="item-head"><b>Bank (sample)</b><span class="pill pending">pending</span></div><div class="meta">Draft waiting for the president</div></div>
                 </div>
                 <div>
-                  <div class="label">Draft for approval · WhatsApp · Roman Urdu + English</div>
+                  <div class="label">WhatsApp draft for approval, Roman Urdu and English</div>
                   <div class="item">
-                    <div class="typing" id="typing" data-text="Assalam o Alaikum Sara, main Dramaline LUMS ki taraf se message kar raha hoon. Hamara annual festival 3 din ka hai aur aap ke brand ke liye Title Sponsor package perfect rahega. Kya hum is hafte 10 minute baat kar sakte hain?"></div>
+                    <div class="typing" id="typing" data-text="Assalam o Alaikum Sara, main Dramaline LUMS ki taraf se message kar raha hoon. Hamara annual festival 3 din ka hai aur aap ke brand ke liye Title Sponsor package perfect rahega. Kya hum is hafte 10 minute baat kar sakte hain?">Assalam o Alaikum Sara, main Dramaline LUMS ki taraf se message kar raha hoon. Hamara annual festival 3 din ka hai aur aap ke brand ke liye Title Sponsor package perfect rahega. Kya hum is hafte 10 minute baat kar sakte hain?</div>
                     <div class="btn-row"><span class="btn small">Approve</span><span class="btn ghost small">Edit</span></div>
                   </div>
                 </div>
@@ -70,12 +68,11 @@
           </div>
           </div>
         </div>
-        <div class="frame-foot"><span>Sponsorship Desk · A sponsorship desk for university societies</span><span>01 / 07</span></div>
       </div>
     </section>
 
     <section class="block proof" style="padding-top:28px" aria-label="In numbers">
-      <div class="section-head reveal" style="border:0;padding:0;margin-bottom:14px"><span class="kicker">02 · In numbers</span></div>
+      
       <div class="numbers reveal">
         <div><b data-count="0">0</b><span>messages sent without approval</span></div>
         <div><b data-count="4">4</b><span>languages: English, Roman Urdu, mixed, Urdu script</span></div>
@@ -86,57 +83,49 @@
 
     <section class="block" id="features">
       <div class="section-head reveal">
-        <span class="kicker">03 · What it does</span>
-        <h2>Everything your sponsorship team juggles, <em>on one desk</em></h2>
-        <p>Built for LUMS societies and event teams that chase sponsors over email and WhatsApp.</p>
+        <h2>Everything your sponsorship team juggles, on one desk</h2>
+        <p>For LUMS societies chasing sponsors on email and WhatsApp.</p>
       </div>
       <div class="rail-wrap">
         <div class="rail" id="rail" tabindex="0" aria-label="Features, one slide each">
           <div class="card reveal">
-            <div class="slide-no" aria-hidden="true">03.1 · Voice<i>1 / 7</i></div>
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
             <h3>Drafts in your society's voice</h3>
-            <p>Pick email or WhatsApp, and English, Roman Urdu, a mix, or Urdu script. Drafts come from your own deck and past packages, signed with your society's name.</p>
+            <p>Email or WhatsApp, in English, Roman Urdu or Urdu, from your own deck.</p>
             <div class="chat" aria-hidden="true">
               <div class="bubble out">Assalam o Alaikum! Hamara festival 3 din ka hai, 2,000+ log expected. Title package share karun?</div>
               <div class="bubble in">Sure, send the deck. Budget around 5 lac.</div>
             </div>
           </div>
           <div class="card reveal">
-            <div class="slide-no" aria-hidden="true">03.2 · Approval<i>2 / 7</i></div>
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><path d="M12 22c5.5-2 8-6 8-11V5l-8-3-8 3v6c0 5 2.5 9 8 11z"/></svg></div>
             <h3>Approval first</h3>
-            <p>Nothing leaves until your president, or an approver they choose, says yes.</p>
+            <p>Nothing leaves until your president says yes.</p>
           </div>
           <div class="card reveal">
-            <div class="slide-no" aria-hidden="true">03.3 · Inbox<i>3 / 7</i></div>
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></div>
             <h3>One shared desk inbox</h3>
-            <p>Emails go out under your society's name with your own address in CC. Replies are read and filed for you.</p>
+            <p>Sent in your society's name. Replies are filed for you.</p>
           </div>
           <div class="card">
-            <div class="slide-no" aria-hidden="true">03.4 · Pipeline<i>4 / 7</i></div>
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></div>
             <h3>Replies become a pipeline</h3>
-            <p>Interested, declined or wants a call, plus any amount like "6 lac". Unclear replies go to a person.</p>
+            <p>Interested, declined, wants a call, and the amount they named.</p>
           </div>
           <div class="card">
-            <div class="slide-no" aria-hidden="true">03.5 · Import<i>5 / 7</i></div>
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M4 10h16M10 4v16"/></svg></div>
             <h3>Import your spreadsheet</h3>
-            <p>Bring your old CSV or Excel lead list in one go, and export it back any time.</p>
+            <p>Bring your CSV or Excel lead list in one go.</p>
           </div>
           <div class="card">
-            <div class="slide-no" aria-hidden="true">03.6 · Record<i>6 / 7</i></div>
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg></div>
             <h3>A mail record that survives handover</h3>
-            <p>Every message your society sent and every response, in one searchable record. When the committee changes, the next team picks up where you left off.</p>
+            <p>Next year's committee picks up where you left off.</p>
           </div>
           <div class="card">
-            <div class="slide-no" aria-hidden="true">03.7 · Ask<i>7 / 7</i></div>
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div>
             <h3>Ask your deck</h3>
-            <p>Upload your sponsorship deck and ask "what does the Gold package include?". Answers quote your own document.</p>
+            <p>Ask "what's in the Gold package?" and get your own answer back.</p>
           </div>
         </div>
         <div class="rail-nav"><button type="button" id="rail-prev" aria-label="Previous feature">←</button><button type="button" id="rail-next" aria-label="Next feature">→</button></div>
@@ -146,21 +135,19 @@
 
     <section class="block" id="how">
       <div class="section-head reveal">
-        <span class="kicker">04 · How it works</span>
         <h2>From lead list to signed sponsor</h2>
       </div>
       <ol class="steps timeline">
-        <li class="reveal"><strong>Set up your society.</strong><br><span class="muted">Events, audience, past packages and your society's email.</span></li>
-        <li class="reveal d1"><strong>Upload your deck.</strong><br><span class="muted">The AI only writes from your own documents.</span></li>
-        <li class="reveal d2"><strong>Add companies.</strong><br><span class="muted">Type them in or import your spreadsheet.</span></li>
-        <li class="reveal d3"><strong>Approve and send.</strong><br><span class="muted">Email from the desk, or open WhatsApp with the message ready.</span></li>
-        <li class="reveal d3"><strong>Track replies.</strong><br><span class="muted">Status, amount and contacts update your pipeline.</span></li>
+        <li class="reveal"><strong>Set up</strong><span class="muted">Your events and packages</span></li>
+        <li class="reveal d1"><strong>Upload your deck</strong><span class="muted">The AI writes from it</span></li>
+        <li class="reveal d2"><strong>Add companies</strong><span class="muted">Or import a sheet</span></li>
+        <li class="reveal d3"><strong>Approve and send</strong><span class="muted">Email or WhatsApp</span></li>
+        <li class="reveal d3"><strong>Track replies</strong><span class="muted">Your pipeline updates</span></li>
       </ol>
     </section>
 
     <section class="block" id="pricing">
       <div class="section-head reveal">
-        <span class="kicker">05 · Pricing</span>
         <h2>Start free, upgrade when your team grows</h2>
       </div>
       <div class="pricing">
@@ -171,8 +158,7 @@
             <li>1 event</li>
             <li>10 AI drafts a month</li>
             <li>Team of up to 2</li>
-            <li>Answers from your uploaded deck</li>
-            <li>Pipeline and approval queue</li>
+            <li>Pipeline and approvals</li>
           </ul>
           <a class="btn ghost block" href="signup.html">Start free</a>
         </div>
@@ -183,42 +169,39 @@
           <div class="price-note" id="pro-price-note">Pilot Price</div>
           <ul>
             <li>Unlimited events and drafts</li>
-            <li>Unlimited team: members draft, the president or approvers approve</li>
-            <li>Weekly digest of sponsors who haven't replied</li>
+            <li>Unlimited team members</li>
+            <li>Weekly list of who hasn't replied</li>
           </ul>
           <a class="btn block" href="signup.html">Start free, upgrade any time</a>
         </div>
       </div>
-      <p class="fineprint" style="text-align:center;margin-top:16px">Pilot price: Rs 2,500/month is based on our running costs and hasn't been tested with societies yet, so it may change. During the pilot no payment is taken: upgrading switches your plan in test mode.</p>
+      <p class="fineprint" style="text-align:center;margin-top:16px">Pilot price, set from our running costs. No payment is taken during the pilot.</p>
     </section>
 
     <section class="block" id="faq">
       <div class="section-head reveal">
-        <span class="kicker">06 · Questions</span>
         <h2>Good to know</h2>
       </div>
       <div class="faq reveal">
-        <details><summary>Does the AI send anything by itself?</summary><p>No. Every draft waits on the approvals page until your president or an approver approves it. Edit a draft after approval and it goes back for approval.</p></details>
-        <details><summary>Which languages can it write in?</summary><p>English, Roman Urdu, a natural mix of both, or Urdu script (اردو). You pick per draft, and it reads replies in any of them.</p></details>
-        <details><summary>Where do sponsors' replies go?</summary><p>Emails are sent from the shared Sponsorship Desk address under your society's name, with your society's own email in CC. Replies come back to the desk and are filed against the right lead. You can also paste a WhatsApp reply in.</p></details>
-        <details><summary>Can other societies see our leads?</summary><p>No. Each society's leads, drafts and replies are only visible to that society's team.</p></details>
-        <details><summary>What happens when our committee changes?</summary><p>The president invites the new team with a join code. Leads, the mail record and history stay on the desk.</p></details>
+        <details><summary>Does the AI send anything by itself?</summary><p>No. Every draft waits for your president. Edit it after approval and it waits again.</p></details>
+        <details><summary>Which languages can it write in?</summary><p>English, Roman Urdu, a mix, or Urdu script (اردو). It reads replies in all of them.</p></details>
+        <details><summary>Where do sponsors' replies go?</summary><p>Back to the desk, filed against the right company. Paste WhatsApp replies in.</p></details>
+        <details><summary>Can other societies see our leads?</summary><p>No. Only your team sees your leads and replies.</p></details>
+        <details><summary>What happens when our committee changes?</summary><p>Invite the new team with a join code. Everything stays.</p></details>
       </div>
     </section>
 
     <section class="cta-band reveal">
       <div class="close-in">
-        <span class="kicker">07 · Close</span>
-        <h2>Get your sponsorship team <em>on one desk</em></h2>
+        <h2>Get your sponsorship team on one desk</h2>
         <div>
-          <p>Set up your society in a few minutes. Free for a team of 2.</p>
+          <p>A few minutes to set up. Free for two.</p>
           <div class="cta" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
             <a class="btn" href="signup.html">Create your society's desk</a>
             <a class="btn ghost" href="signin.html">Sign in</a>
           </div>
         </div>
       </div>
-      <div class="frame-foot"><span>Thank you</span><span>07 / 07</span></div>
     </section>
   </main>
 
@@ -254,20 +237,6 @@
       rail.addEventListener("scroll", ends, { passive: true }); addEventListener("resize", ends); ends();
     })();
 
-    // Type out the sample draft once it scrolls into view.
-    (function () {
-      const el = document.getElementById("typing");
-      const text = el.dataset.text;
-      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduce || !("IntersectionObserver" in window)) { el.textContent = text; return; }
-      const io = new IntersectionObserver(es => {
-        if (!es[0].isIntersecting) return;
-        io.disconnect();
-        let i = 0;
-        (function tick() { el.textContent = text.slice(0, ++i); if (i < text.length) setTimeout(tick, 16 + Math.random() * 22); })();
-      }, { threshold: .3 });
-      io.observe(el);
-    })();
   </script>
 </body>
 </html>

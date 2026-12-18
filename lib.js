@@ -313,12 +313,16 @@ async function getMySociety(user) {
   }
   const name = meta.society_name || "";
   if (!name.trim()) return null;
-  return createSociety(name);
+  return createSociety(name, meta.society_email);
 }
 
-async function createSociety(name) {
-  const { data: created, error } = await sb
-    .from("societies").insert({ name: name.trim() }).select().single();
+async function createSociety(name, contactEmail) {
+  const row = { name: name.trim() };
+  const ce = String(contactEmail || "").trim().toLowerCase();
+  if (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(ce)) row.contact_email = ce;
+  let { data: created, error } = await sb.from("societies").insert(row).select().single();
+  // The society's email is optional: if the database refuses it, create the society without it.
+  if (error && row.contact_email) ({ data: created, error } = await sb.from("societies").insert({ name: row.name }).select().single());
   if (error) throw error;
   sdCacheClear();
   return { ...created, role: "president" };

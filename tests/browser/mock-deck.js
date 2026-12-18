@@ -4,6 +4,14 @@
 (function(){
   const empty = /empty=1/.test(location.search);
   window.__writes = [];
+  window.__files = {};
+  if (/assets=1/.test(location.search)) {
+    const png = atob('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8Dwn4GBgYGJAQoAAB8EAgFm0b6WAAAAAElFTkSuQmCC');
+    const u = new Uint8Array(png.length); for (let i = 0; i < png.length; i++) u[i] = png.charCodeAt(i);
+    window.__files['s1/deck-assets/logo-1000.png'] = new Blob([u], { type: 'image/png' });
+    window.__files['s1/deck-assets/photo1-1000.jpg'] = new Blob([u], { type: 'image/png' });
+    window.__files['s1/deck-assets/photo1-2000.none'] = new Blob([''], { type: 'text/plain' });
+  }
   const SOC = {id:'s1', name:'Sample Film Society', plan:'free', university:'LUMS', join_code:'K7MQ2XPA', contact_email: empty ? null : 'films@example.edu'};
   const T = {
     society_profile: [empty
@@ -48,6 +56,12 @@
     rpc: (n) => Promise.resolve({data: n in RPC ? RPC[n] : null, error:null}),
     auth: { getSession: async()=>({data:{session}}), getUser: async()=>({data:{user:session.user}}), signOut: async()=>({}),
             onAuthStateChange(){ return {data:{subscription:{unsubscribe(){}}}} } },
-    storage: { from: () => ({ upload: async()=>({error:null}) }) },
+    // Storage: uploads are kept in window.__files (path -> Blob) so list/download see them. ?assets=1 starts with a saved logo.
+    storage: { from: () => ({
+      upload: async (path, blob, o) => { window.__writes.push(['upload', path, (o||{}).contentType, blob && blob.size]); window.__files[path] = blob; return {data:{path}, error:null}; },
+      list: async (dir) => ({ data: Object.keys(window.__files).filter(k => k.startsWith(dir + '/')).map(k => ({ name: k.slice(dir.length + 1) })), error: null }),
+      download: async (path) => window.__files[path] ? { data: window.__files[path], error: null } : { data: null, error: { message: 'not found' } },
+      createSignedUrl: async (path) => ({ data: { signedUrl: 'https://files.example/' + path }, error: null }),
+    }) },
   })};
 })();

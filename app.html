@@ -8,7 +8,8 @@
   <script src="theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&amp;family=Atkinson+Hyperlegible+Mono:wght@400;500&amp;display=swap">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -51,7 +52,7 @@
       <!-- First visit: one AI draft in about 3 minutes. Everything else is optional and comes after. -->
       <section class="card quick" id="quick" hidden>
         <div class="section-title" style="margin-top:0"><h2>Your first AI draft in 3 minutes</h2><a href="tour.html" class="meta">See how it works</a></div>
-        <p class="meta" style="margin-top:-6px">Three steps. You can fill in the rest of your society's details later; it only makes drafts better.</p>
+        <p class="meta" style="margin-top:-6px">Three steps. The rest can wait.</p>
         <ol class="qs" id="qs">
           <li id="qs1">
             <div class="qs-head"><span class="qs-num">1</span><div><strong>Upload your sponsorship deck</strong><div class="meta" id="qs1-sub">PDF, Word or text file. The AI writes only from your own deck.</div></div></div>
@@ -85,7 +86,7 @@
                 <div class="field"><label for="qs-lang">Language</label><select id="qs-lang"><option value="english">English</option><option value="roman_urdu">Roman Urdu</option><option value="mixed">Mix of both</option></select></div>
               </div>
               <div id="qs-about" class="qs-about">
-                <p class="meta" style="margin:0 0 6px"><strong>About your society</strong> · so the AI never has to guess what you do</p>
+                <p class="meta" style="margin:0 0 6px"><strong>About your society</strong>, so the AI never has to guess what you do</p>
                 <div class="row2">
                   <div class="field"><label for="qs-type">Type of society</label><select id="qs-type"><option value="">Choose one</option></select></div>
                   <div class="field"><label for="qs-about-text">What does your society do?</label><input id="qs-about-text" maxlength="300" placeholder="e.g. We make short films and run an annual film festival"></div>
@@ -102,7 +103,7 @@
 
       <section class="card" id="start-card" hidden>
         <div class="section-title" style="margin-top:0"><h2>Make your drafts better</h2><span class="meta" id="start-count"></span></div>
-        <p class="meta" style="margin-top:-6px">Optional. Each step gives the AI more to work with, and sets up the rest of your desk.</p>
+        <p class="meta" style="margin-top:-6px">Optional. Each step makes drafts better.</p>
         <div class="progress"><span id="start-bar" style="width:0"></span></div>
         <ol class="checklist" id="start-list"></ol>
       </section>

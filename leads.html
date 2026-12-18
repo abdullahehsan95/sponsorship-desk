@@ -8,7 +8,8 @@
   <script src="theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&amp;family=Atkinson+Hyperlegible+Mono:wght@400;500&amp;display=swap">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -20,7 +21,7 @@
     <div id="page" hidden>
       <div class="page-head" data-tag="02 · Pipeline">
         <h1>Leads</h1>
-        <p>The companies you want to approach. Import last year's sheet or add them one by one, then let the AI draft a tailored email for each. Nothing is sent until it's approved.</p>
+        <p>Companies to approach. Import a sheet or add them one by one.</p>
       </div>
 
       <div class="two-col">
@@ -33,12 +34,12 @@
         <section>
         <section class="card" id="import-card" data-tag="02.2 · Import">
           <h2>Import from a spreadsheet</h2>
-          <p class="meta">Upload a CSV or Excel file (.xlsx, .xls), for example last year's sponsor list. We find the company, contact, designation, phone (or WhatsApp) and email columns for you, and keep extra numbers in the notes; check them before anything is added. Companies already in your leads are skipped. <a href="#" id="template">Download a template</a></p>
+          <p class="meta">Upload a CSV or Excel file. We find the columns; you check before anything is added. <a href="#" id="template">Download a template</a></p>
           <div id="imp-msg" class="notice" hidden></div>
           <div class="field"><label for="imp-file">Spreadsheet</label><input id="imp-file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.ods,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></div>
           <details id="paste-box">
             <summary>Or paste rows instead</summary>
-            <p class="meta">Paste straight from Excel or Google Sheets (with the header row if you have one), or type one company per line: <code>Company, Contact name, email</code>.</p>
+            <p class="meta">Paste from Excel or Sheets, or one per line: <code>Company, Contact name, email</code>.</p>
             <textarea id="bulk" rows="5" placeholder="Acme Telecom, Sara Ali, sara@acme.example&#10;Fresh Juice Co"></textarea>
             <button class="btn ghost small" id="bulk-read" type="button" style="margin-top:8px">Check these rows</button>
           </details>
@@ -154,9 +155,11 @@
             <div class="field"><label for="type-${x.id}">Kind of message <span class="hint">(optional)</span></label><select id="type-${x.id}">
                 <option value="">Let the AI choose</option>
                 ${Object.entries(MESSAGE_TYPE).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
-              <div class="hint" style="margin-top:4px">"Let the AI choose" writes a first pitch, or a follow-up if you've already sent them something.</div></div>
+              <div class="hint" style="margin-top:4px">First message to them? It introduces your society and asks for nothing yet.</div></div>
+            <div class="field"><label for="struct-${x.id}">Structure</label><select id="struct-${x.id}">
+                <option value="">Introduce us first</option><option value="impact">Lead with a past event</option><option value="numbers">Lead with audience numbers</option><option value="short_note">Short note, offer the deck</option><option value="formal">Formal proposal letter</option></select></div>
             ${packagesFor(x).length ? `<div class="field"><label for="pkg-${x.id}">Ask for</label><select id="pkg-${x.id}">
-                <option value="">Let the AI pick the best package</option>
+                <option value="">No amount yet (best for a first message)</option>
                 ${packagesFor(x).map(p => `<option value="${p.id}">${escapeHtml(packageLabel(p))}</option>`).join("")}
                 <option value="other">Something else (type it below)</option></select></div>` : ""}
             <div class="field" id="askf-${x.id}"${packagesFor(x).length ? " hidden" : ""}><label for="ask-${x.id}">Ask for <span class="hint">(optional, e.g. Gold package or Rs 300,000)</span></label>
@@ -253,6 +256,7 @@
       const d = {};
       [["goal", "goal"], ["hook", "hook"], ["deadline", "deadline"], ["dnotes", "notes"]].forEach(([f, k]) => { const v = $(f + "-" + id).value.trim(); if (v) d[k] = v; });
       if ($("length-" + id).value) d.length = $("length-" + id).value;
+      const st = $("struct-" + id); if (st && st.value) d.structure = st.value;
       return Object.keys(d).length ? d : null;
     }
 

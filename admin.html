@@ -9,7 +9,8 @@
   <script src="theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&amp;family=Atkinson+Hyperlegible+Mono:wght@400;500&amp;display=swap">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -26,15 +27,19 @@
       <div id="admin" hidden>
         <div class="page-head" data-tag="00 · Admin">
           <h1>Admin</h1>
-          <p>Every customer society: sign-ups, usage, AI cost and failed runs this month. Data is checked on the server: only owner accounts get any rows.</p>
+          <p>Every society's sign-ups, usage, AI cost and failures this month. Owners only.</p>
         </div>
         <div class="stats" id="totals"></div>
-        <div class="section-title"><h2>Societies</h2><button class="btn small ghost" id="refresh" type="button">Refresh</button></div>
+        <div class="section-title"><h2>Societies</h2><div class="btn-row"><input id="q" type="search" placeholder="Search societies" aria-label="Search societies" style="max-width:220px">
+  <select id="plan-filter" aria-label="Filter by plan"><option value="">All plans</option><option value="pro">Pro</option><option value="free">Free</option></select>
+  <button class="btn small ghost" id="csv" type="button">Download CSV</button><button class="btn small ghost" id="refresh" type="button">Refresh</button></div></div>
+<p class="meta" style="margin:-6px 0 8px">Tap a column heading to sort.</p>
         <table class="table" id="table">
-          <thead><tr><th>Society</th><th>Plan</th><th>Signed up</th><th>Team</th><th>Events</th><th>Leads</th><th>Drafts (month)</th><th>AI runs (month)</th><th>Failed</th><th>AI cost (month)</th><th>Last active</th></tr></thead>
+          <thead><tr><th data-k="society_name">Society</th><th data-k="plan">Plan</th><th data-k="signed_up">Signed up</th><th data-k="member_count">Team</th><th data-k="event_count">Events</th><th data-k="lead_count">Leads</th><th data-k="drafts_this_month">Drafts (month)</th><th data-k="runs_this_month">AI runs (month)</th><th data-k="failed_this_month">Failed</th><th data-k="cost_pkr_this_month">AI cost (month)</th><th data-k="last_active">Last active</th></tr></thead>
           <tbody></tbody>
         </table>
         <div class="section-title"><h2>Recent failed runs</h2></div>
+<div class="btn-row" id="fail-groups" style="margin-bottom:10px"></div>
         <div class="stack" id="failures" style="margin-bottom:40px"></div>
       </div>
     </div>
@@ -55,6 +60,10 @@
 
       const sum = k => data.reduce((a, r) => a + Number(r[k] || 0), 0);
       const runs = sum("runs_this_month");
+      // Pilot price from config ("Rs 2,500/month"); no payment is taken in the pilot, so this is what Pro would bring in.
+      const proPrice = Number(String(window.APP_CONFIG.PRO_PRICE_LABEL || "").replace(/[^\d]/g, "")) || 0;
+      const revenue = proPrice * data.filter(r => r.plan === "pro").length;
+      rows = data; render();
       $("totals").innerHTML = [
         [data.length, "societies signed up"],
         [data.filter(r => r.plan === "pro").length, "on Pro"],
@@ -63,8 +72,26 @@
         [sum("failed_this_month"), "failed runs this month"],
         [rsCost(sum("cost_pkr_this_month")), "AI cost this month"],
         [runs ? rsCost(sum("cost_pkr_this_month") / runs) : "–", "average cost per run"],
+        [rsCost(revenue), "Pro revenue this month (pilot price)"],
+        [rsCost(revenue - sum("cost_pkr_this_month")), "margin after AI cost"],
+        [runs ? Math.round(100 * sum("failed_this_month") / runs) + "%" : "–", "failure rate"],
       ].map(([n, t]) => `<div class="stat"><b>${n}</b><span>${t}</span></div>`).join("");
 
+      return renderFailures();
+    }
+
+    // 18 Dec: search, plan filter, sortable columns and CSV download for the societies table.
+    let rows = [], sortKey = "last_active", sortDir = -1, fails = [];
+    function view() {
+      const q = $("q").value.trim().toLowerCase(), plan = $("plan-filter").value;
+      return rows.filter(r => (!q || String(r.society_name || "").toLowerCase().includes(q)) && (!plan || (r.plan === "pro" ? "pro" : "free") === plan))
+        .sort((a, b) => { const x = a[sortKey], y = b[sortKey]; const n = Number(x), m = Number(y);
+          const c = !isNaN(n) && !isNaN(m) && x !== null && y !== null && typeof x !== "boolean" && !/\d{4}-/.test(String(x)) ? n - m : String(x || "").localeCompare(String(y || ""));
+          return c * sortDir; });
+    }
+    function render() {
+      const data = view();
+      document.querySelectorAll("#table th[data-k]").forEach(th => th.setAttribute("aria-sort", th.dataset.k === sortKey ? (sortDir > 0 ? "ascending" : "descending") : "none"));
       $("table").querySelector("tbody").innerHTML = data.length ? data.map(r => `<tr>
         <td data-label="Society"><strong>${escapeHtml(r.society_name)}</strong></td>
         <td data-label="Plan"><span class="pill ${r.plan === "pro" ? "ok" : ""}">${r.plan === "pro" ? "Pro" : "Free"}</span></td>
@@ -77,17 +104,22 @@
         <td data-label="Failed">${r.failed_this_month ? `<span class="pill failed">${r.failed_this_month}</span>` : 0}</td>
         <td data-label="AI cost (month)">${rsCost(r.cost_pkr_this_month)}</td>
         <td data-label="Last active">${fmtDateTime(r.last_active)}</td></tr>`).join("")
-        : '<tr><td colspan="11" class="empty">No societies yet.</td></tr>';
+        : `<tr><td colspan="11" class="empty">${rows.length ? "No society matches." : "No societies yet."}</td></tr>`;
+    }
 
+    async function renderFailures() {
       // Recent failures across societies (P0-7). admin_recent_failures() returns only the workflow, society,
       // time and a fixed category, never the stored error text. Until that SQL is run, the fallback reads
       // the same list WITHOUT the error column, so no raw error message is ever shown here.
-      let { data: fails, error: fe } = await sb.rpc("admin_recent_failures", { n: 25 });
+      let fe; ({ data: fails, error: fe } = await sb.rpc("admin_recent_failures", { n: 50 }));
       if (fe) {
         ({ data: fails } = await sb.from("ai_runs").select("workflow, created_at, societies(name)")
-          .eq("status", "failed").order("created_at", { ascending: false }).limit(25));
+          .eq("status", "failed").order("created_at", { ascending: false }).limit(50));
         fails = (fails || []).map(f => ({ workflow: f.workflow, created_at: f.created_at, society_name: f.societies ? f.societies.name : null, category: null }));
       }
+      // Which workflow fails most: one chip per workflow with its count.
+      const byWf = {}; (fails || []).forEach(f => { const k = WORKFLOW_LABEL[f.workflow] || "Other"; byWf[k] = (byWf[k] || 0) + 1; });
+      $("fail-groups").innerHTML = Object.entries(byWf).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="pill failed">${escapeHtml(k)}: ${n}</span>`).join("");
       $("failures").innerHTML = (fails || []).length ? fails.map(f => `<div class="item">
         <div class="item-head"><strong>${escapeHtml(WORKFLOW_LABEL[f.workflow] || "Other")}</strong><span class="meta">${fmtDateTime(f.created_at)}</span></div>
         <div class="meta">${escapeHtml(f.society_name || "Unknown society")}</div>
@@ -96,6 +128,17 @@
     }
 
     $("refresh").addEventListener("click", load);
+    $("q").addEventListener("input", render);
+    $("plan-filter").addEventListener("change", render);
+    document.querySelectorAll("#table th[data-k]").forEach(th => { th.tabIndex = 0; th.style.cursor = "pointer";
+      const go = () => { sortDir = sortKey === th.dataset.k ? -sortDir : -1; sortKey = th.dataset.k; render(); };
+      th.addEventListener("click", go); th.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } }); });
+    $("csv").addEventListener("click", () => {
+      const cols = ["society_name", "plan", "signed_up", "member_count", "event_count", "lead_count", "drafts_this_month", "runs_this_month", "failed_this_month", "cost_pkr_this_month", "last_active"];
+      const esc = v => /[",\n]/.test(String(v ?? "")) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v ?? "");
+      const csv = [cols.join(",")].concat(view().map(r => cols.map(c => esc(r[c])).join(","))).join("\n");
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "societies.csv"; a.click(); URL.revokeObjectURL(a.href);
+    });
     (async () => {
       const ctx = await boot({ allowNoSociety: true });
       if (!ctx) return;
