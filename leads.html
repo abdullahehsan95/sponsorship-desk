@@ -429,18 +429,21 @@
         message: "You'll need a phone number (for WhatsApp) or an email before you can send anything. Save it anyway and add one later?",
         confirmLabel: "Save anyway", cancelLabel: "Add a contact detail" }))) return $("email").focus();
       const b = $("add"); setBusy(b, true, "Adding…");
-      const { error } = await sb.from("leads").insert({
+      const { data: added, error } = await sb.from("leads").insert({
         society_id: society.id, company, contact_name: $("contact").value.replace(/\s+/g, " ").trim() || null,
         contact_email: email || null, event_id: $("event").value || null,
         contact_phone: normalisePhone($("phone").value), contact_designation: $("designation").value.replace(/\s+/g, " ").trim() || null,
-      });
+      }).select("id").single();
       setBusy(b, false);
       // On a failed save the typed details stay in the form, so nothing has to be typed again.
       if (error) return show(formMsg, friendlyError(error));
       ["company", "contact", "email", "phone", "designation"].forEach(k => $(k).value = "");
-      show(formMsg, `${company} added. Tap "Draft with AI" on it when you're ready.`, "ok");
-      $("company").focus();
+      show(formMsg, `${company} added. Its draft options are open: pick the language and press Write draft with AI.`, "ok");
       await load();
+      // 18 Dec (user feedback): go straight to the next step. The new lead's draft options open and scroll into view.
+      const nl = added && added.id && $("lead-" + added.id);
+      if (nl) { try { openDraftOptions(added.id); } catch (e) {} nl.scrollIntoView({ behavior: "smooth", block: "start" }); }
+      else $("company").focus();
     }
 
     // ---------- Import from a spreadsheet or pasted rows ----------

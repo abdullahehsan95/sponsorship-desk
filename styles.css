@@ -1244,3 +1244,6 @@ html[data-theme="dark"] { --logo-mark: url("data:image/svg+xml,%3Csvg xmlns='htt
 .logo::before, .app-top .logo::before { width: 28px; height: 28px; border-radius: 0; box-shadow: none; -webkit-mask: none; mask: none;
   background: var(--logo-mark) center / contain no-repeat; }
 .logo { column-gap: 0; } .logo::before { margin-right: 10px; } .logo span { margin-left: .28em; }
+/* 18 Dec: admin totals. Long rupee amounts stay inside their box. */
+.stats { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.stats .stat b { font-size: clamp(1.25rem, 2vw, 1.75rem); white-space: nowrap; overflow-wrap: normal; }
